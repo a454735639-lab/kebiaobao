@@ -418,7 +418,9 @@ struct MeView: View {
             .navigationTitle("导入 Excel")
             .navigationBarTitleDisplayMode(.inline)
             .fileImporter(isPresented: $showPicker,
-                          allowedContentTypes: [.init(filenameExtension: "xlsx") ?? .data]) { result in
+                          allowedContentTypes: [.init(filenameExtension: "xlsx") ?? .data],
+                          allowsMultipleSelection: false) { result in
+                showPicker = false
                 handleImport(result)
             }
             .toolbar {
@@ -430,17 +432,25 @@ struct MeView: View {
     }
 
     private func handleImport(_ result: Result<URL, Error>) {
-        do {
-            let url = try result.get()
+        switch result {
+        case .success(let url):
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let p = try store.parseXLSX(Data(contentsOf: url))
-            // 暂存解析结果，等导入 sheet 真正消失后由 onDismiss 同步弹出确认页。
-            // 原来的做法是延后 0.35s 赋值，用户若先关掉 sheet 数据就悄悄丢了。
-            stashed = p
-            showImport = false
-        } catch {
-            toast = "导入失败：\(error.localizedDescription)"
+            do {
+                let data = try Data(contentsOf: url)
+                let p = try store.parseXLSX(data)
+                // 暂存解析结果，等导入 sheet 关闭后由 onDismiss 同步弹出确认页。
+                stashed = p
+                showImport = false
+            } catch {
+                toast = "导入失败：\(error.localizedDescription)"
+            }
+        case .failure(let error):
+            // 用户取消或系统错误
+            if let nsError = error as? NSError, nsError.code == NSUserCancelledError {
+                return // 用户主动取消，不报错
+            }
+            toast = "选择文件失败：\(error.localizedDescription)"
         }
     }
 
