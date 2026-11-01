@@ -55,13 +55,14 @@ struct CourseManageView: View {
 
                     // 年卡（课时池）：一张卡供多门课多宝宝共用
                     if !pools.isEmpty {
-                        HStack {
-                            Text("年卡 · 课时池（\(pools.count)）")
-                                .font(.system(.caption, weight: .medium)).foregroundStyle(KB.dim)
-                            Spacer()
+                        SectionHeader(icon: "creditcard.fill",
+                                      title: "年卡 · 课时池（\(pools.count)）") {
                             Button(showPools ? "收起" : "展开") { showPools.toggle() }
-                                .font(.system(.caption)).foregroundStyle(KB.accent)
-                                .buttonStyle(.plain)
+                                .font(.system(.caption, weight: .medium))
+                                .foregroundStyle(KB.accent)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(KB.accentSoft)
+                                .clipShape(Capsule())
                         }
                         .padding(.top, 8)
                         if showPools {
@@ -73,33 +74,38 @@ struct CourseManageView: View {
                     }
 
                     if !archived.isEmpty {
-                        HStack {
-                            Text("已结课（\(archived.count)）")
-                                .font(.system(.caption, weight: .medium)).foregroundStyle(KB.dim)
-                            Spacer()
+                        SectionHeader(icon: "archivebox.fill",
+                                      title: "已结课（\(archived.count)）") {
                             Button(showArchived ? "收起" : "展开") { showArchived.toggle() }
-                                .font(.system(.caption)).foregroundStyle(KB.accent)
-                                .buttonStyle(.plain)
+                                .font(.system(.caption, weight: .medium))
+                                .foregroundStyle(KB.accent)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(KB.accentSoft)
+                                .clipShape(Capsule())
                         }
                         .padding(.top, 8)
                         if showArchived {
                             ForEach(archived) { c in
-                                Card {
-                                    HStack(spacing: 12) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(c.name)
-                                                .font(.system(.subheadline, weight: .semibold))
-                                                .foregroundStyle(KB.dim)
-                                            Text("已上 \(store.consumed(c.id))/\(c.total) 节 · 流水保留")
-                                                .font(.system(.caption2)).foregroundStyle(KB.dim)
+                                let col = Color.course(c.color)
+                                HStack(spacing: 0) {
+                                    ColorRail(color: col.opacity(0.5))
+                                    Card {
+                                        HStack(spacing: 12) {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(c.name)
+                                                    .font(.system(.subheadline, weight: .semibold))
+                                                    .foregroundStyle(KB.dim)
+                                                Text("已上 \(store.consumed(c.id))/\(c.total) 节 · 流水保留")
+                                                    .font(.system(.caption2)).foregroundStyle(KB.dim)
+                                            }
+                                            Spacer()
+                                            Button {
+                                                store.setArchived(c.id, false)
+                                            } label: {
+                                                Text("恢复").font(.system(.caption)).foregroundStyle(KB.accent)
+                                            }
+                                            .buttonStyle(.plain)
                                         }
-                                        Spacer()
-                                        Button {
-                                            store.setArchived(c.id, false)
-                                        } label: {
-                                            Text("恢复").font(.system(.caption)).foregroundStyle(KB.accent)
-                                        }
-                                        .buttonStyle(.plain)
                                     }
                                 }
                             }

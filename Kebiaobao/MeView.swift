@@ -312,14 +312,7 @@ struct MeView: View {
     @ViewBuilder
     private func group<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Image(systemName: groupIcon(title))
-                    .font(.system(.caption2, weight: .semibold))
-                    .foregroundStyle(KB.accent.opacity(0.8))
-                Text(title)
-                    .font(.system(.caption, weight: .semibold)).foregroundStyle(KB.dim)
-            }
-            .padding(.leading, 4)
+            SectionHeader(icon: groupIcon(title), title: title)
             Card(padding: 0) {
                 VStack(spacing: 0) { content() }
             }

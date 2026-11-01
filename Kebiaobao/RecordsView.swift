@@ -66,6 +66,7 @@ struct RecordsView: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
+                .accentColor(KB.accent)
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -144,17 +145,11 @@ struct RecordsView: View {
                 let dayItems = groups[k] ?? []
                 Card(padding: 0) {
                     VStack(spacing: 0) {
-                        HStack {
-                            IconBadge(icon: "calendar", size: 22)
-                            Text(dayLabel(k))
-                                .font(.system(.caption, weight: .semibold))
-                                .foregroundStyle(KB.text)
-                            Spacer()
+                        SectionHeader(icon: "calendar", title: dayLabel(k)) {
                             Text("\(dayItems.count) 条")
                                 .font(.system(.caption)).foregroundStyle(KB.dim)
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(KB.bg)
                         Divider()
                         ForEach(dayItems) { e in
                             LedgerRow(entry: e)
