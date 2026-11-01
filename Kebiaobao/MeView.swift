@@ -417,11 +417,17 @@ struct MeView: View {
             }
             .navigationTitle("导入 Excel")
             .navigationBarTitleDisplayMode(.inline)
-            .fileImporter(isPresented: $showPicker,
-                          allowedContentTypes: [.init(filenameExtension: "xlsx") ?? .data],
-                          allowsMultipleSelection: false) { result in
-                showPicker = false
-                handleImport(result)
+            // 用 UIKit 版选择器替代 SwiftUI fileImporter：
+            // 1. fileImporter 在 sheet 内呈现时在部分 iOS 版本上弹不出来
+            // 2. asCopy=true 直接复制进沙盒，绕开 security-scope 读取失败
+            .sheet(isPresented: $showPicker) {
+                DocumentPicker(
+                    onPick: { url in
+                        showPicker = false
+                        handleImport(url)
+                    },
+                    onCancel: { showPicker = false }
+                )
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -431,26 +437,18 @@ struct MeView: View {
         }
     }
 
-    private func handleImport(_ result: Result<[URL], Error>) {
-        switch result {
-        case .success(let urls):
-            // 只取第一个（已设 allowsMultipleSelection: false）
-            guard let url = urls.first else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                let p = try store.parseXLSX(data)
-                // 暂存解析结果，等导入 sheet 关闭后由 onDismiss 同步弹出确认页。
-                stashed = p
-                showImport = false
-            } catch {
-                toast = "导入失败：\(error.localizedDescription)"
-            }
-        case .failure(let error):
-            // 用户取消不提示；其它错误才报
-            if (error as NSError).code == NSUserCancelledError { return }
-            toast = "选择文件失败：\(error.localizedDescription)"
+    private func handleImport(_ url: URL) {
+        // asCopy 的副本在沙盒内；调用 security-scope 对沙盒 URL 返回 false，无害
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let p = try store.parseXLSX(data)
+            // 暂存解析结果，等导入 sheet 关闭后由 onDismiss 同步弹出确认页。
+            stashed = p
+            showImport = false
+        } catch {
+            toast = "导入失败：\(error.localizedDescription)"
         }
     }
 
@@ -521,4 +519,48 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ v: UIActivityViewController, context: Context) {}
+}
+
+/// 系统文件选择器（UIKit 版）。
+/// asCopy=true 把文件复制进沙盒临时目录，不需要 security-scope 就能直接读取；
+/// contentTypes 放宽到 public.data 兜底——微信/QQ 导出的 xlsx 常缺 UTType 标注，
+/// 按官方类型过滤会让文件在选择器里显示为灰色不可选。
+struct DocumentPicker: UIViewControllerRepresentable {
+    var onPick: (URL) -> Void
+    var onCancel: () -> Void = {}
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let types: [UTType] = [
+            .init(filenameExtension: "xlsx"),
+            UTType.spreadsheet,
+            UTType.zip,
+            UTType.data,
+        ].compactMap { $0 }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        return picker
+    }
+
+    func updateUIViewController(_ vc: UIDocumentPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let parent: DocumentPicker
+        init(_ parent: DocumentPicker) { self.parent = parent }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController,
+                            didPickDocumentsAt urls: [URL]) {
+            if let url = urls.first {
+                parent.onPick(url)
+            } else {
+                parent.onCancel()
+            }
+        }
+
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.onCancel()
+        }
+    }
 }
