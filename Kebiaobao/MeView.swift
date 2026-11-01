@@ -431,9 +431,11 @@ struct MeView: View {
         }
     }
 
-    private func handleImport(_ result: Result<URL, Error>) {
+    private func handleImport(_ result: Result<[URL], Error>) {
         switch result {
-        case .success(let url):
+        case .success(let urls):
+            // 只取第一个（已设 allowsMultipleSelection: false）
+            guard let url = urls.first else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
@@ -446,10 +448,8 @@ struct MeView: View {
                 toast = "导入失败：\(error.localizedDescription)"
             }
         case .failure(let error):
-            // 用户取消或系统错误
-            if let nsError = error as? NSError, nsError.code == NSUserCancelledError {
-                return // 用户主动取消，不报错
-            }
+            // 用户取消不提示；其它错误才报
+            if (error as NSError).code == NSUserCancelledError { return }
             toast = "选择文件失败：\(error.localizedDescription)"
         }
     }
