@@ -8,6 +8,8 @@ struct HomeView: View {
     @State private var now = Date()
     /// 「接下来」里选中的日期
     @State private var upcomingSel: Date?
+    /// 正在调课的那一节课
+    @State private var moving: MoveTarget?
 
     private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
@@ -59,6 +61,9 @@ struct HomeView: View {
                     }
                 case .ledger: LedgerListView(courseID: nil)
                 }
+            }
+            .sheet(item: $moving) { target in
+                MoveLessonView(target: target) { moving = nil }
             }
         }
     }
@@ -137,26 +142,25 @@ struct HomeView: View {
     /// 头像下的副标题：「今天 2 节课 · 3 门在读」
     private var todaySummary: String {
         let today = KBDate.day(now)
-        let n = store.lessons(on: today, babyID: store.scope).count
+        let n = store.planned(on: today, babyID: store.scope).count
         let active = store.courses(for: store.scope).filter { store.remaining($0) > 0 }.count
         return n == 0 ? "今天没有课 · \(active) 门在读" : "今天 \(n) 节课 · \(active) 门在读"
     }
 
     /// 今天还没上的最近一节，返回「距钢琴 1 小时 20 分」
-    private func nextLessonHint(_ items: [LessonTemplate]) -> String? {
-        let wd = KBDate.cal.component(.weekday, from: now)
-        var best: (Date, LessonTemplate)?
-        for t in items {
-            let s = t.slot(for: wd)
+    private func nextLessonHint(_ items: [Store.PlannedLesson]) -> String? {
+        var best: (Date, Store.PlannedLesson)?
+        for p in items {
+            let s = p.slot
             var comps = KBDate.cal.dateComponents([.year, .month, .day], from: now)
             comps.hour = s.hour
             comps.minute = s.minute
             guard let at = KBDate.cal.date(from: comps), at > now else { continue }
-            if best == nil || at < best!.0 { best = (at, t) }
+            if best == nil || at < best!.0 { best = (at, p) }
         }
-        guard let (at, t) = best else { return nil }
+        guard let (at, p) = best else { return nil }
         let mins = max(1, Int(at.timeIntervalSince(now) / 60))
-        let name = store.course(t.courseID)?.name ?? "课程"
+        let name = store.course(p.template.courseID)?.name ?? "课程"
         if mins < 60 { return "距 \(name) \(mins) 分钟" }
         let h = mins / 60, m = mins % 60
         return m == 0 ? "距 \(name) \(h) 小时" : "距 \(name) \(h) 小时 \(m) 分"
@@ -211,7 +215,7 @@ struct HomeView: View {
         let sel = upcomingSel.flatMap { picked in
             days.first { KBDate.isSameDay($0, picked) }
         } ?? days[0]
-        let items = store.lessons(on: sel, babyID: store.scope)
+        let items = store.planned(on: sel, babyID: store.scope)
 
         return Card {
             VStack(alignment: .leading, spacing: 12) {
@@ -227,8 +231,8 @@ struct HomeView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 10)
                 } else {
-                    ForEach(items) { t in
-                        compactRow(t, date: sel)
+                    ForEach(items) { p in
+                        compactRow(p)
                     }
                 }
             }
@@ -237,7 +241,7 @@ struct HomeView: View {
 
     private func dayChip(_ d: Date, sel: Date) -> some View {
         let on = KBDate.isSameDay(d, sel)
-        let n = store.lessons(on: d, babyID: store.scope).count
+        let n = store.planned(on: d, babyID: store.scope).count
         let diff = KBDate.cal.dateComponents([.day], from: KBDate.day(now), to: d).day ?? 0
         let label = diff == 1 ? "明天"
             : (diff == 2 ? "后天"
@@ -278,9 +282,9 @@ struct HomeView: View {
     }
 
     /// 只读的紧凑行（操作入口在「今日课程」里）
-    private func compactRow(_ t: LessonTemplate, date: Date) -> some View {
-        let c = store.course(t.courseID)
-        let s = t.slot(for: KBDate.cal.component(.weekday, from: date))
+    private func compactRow(_ p: Store.PlannedLesson) -> some View {
+        let c = store.course(p.template.courseID)
+        let s = p.slot
         let col = Color.course(c?.color ?? KBPalette.colors[0])
         return HStack(spacing: 8) {
             Circle().fill(col).frame(width: 7, height: 7)
@@ -290,6 +294,7 @@ struct HomeView: View {
             Text(c?.name ?? "课程")
                 .font(.system(.subheadline))
                 .foregroundStyle(KB.text)
+            if p.isMoved { KBChip(text: "调课", tint: KB.makeupGold) }
             Spacer(minLength: 6)
             if !s.place.isEmpty {
                 Text(s.place)
@@ -343,7 +348,7 @@ struct HomeView: View {
 
     private var todayLessonsCard: some View {
         let today = KBDate.day(Date())
-        let items = store.lessons(on: today, babyID: store.scope)
+        let items = store.planned(on: today, babyID: store.scope)
         let lunar = Lunar.date(today)
         let term = Lunar.term(today)
         let badge = Holiday.badge(today)
@@ -398,8 +403,12 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 14)
                 } else {
-                    ForEach(items) { t in
-                        todayRow(t, date: today)
+                    ForEach(items) { p in
+                        todayRow(p, date: today)
+                    }
+                    // 本来今天有课、但这天被调走的，给一条灰行 + 撤销
+                    ForEach(store.movedOut(on: today, babyID: store.scope)) { item in
+                        movedOutRow(item.template, item.move)
                     }
                 }
             }
@@ -412,9 +421,10 @@ struct HomeView: View {
         return store.baby(id)?.name
     }
 
-    private func todayRow(_ t: LessonTemplate, date: Date) -> some View {
+    private func todayRow(_ p: Store.PlannedLesson, date: Date) -> some View {
+        let t = p.template
         let c = store.course(t.courseID)
-        let s = t.slot(for: KBDate.cal.component(.weekday, from: date))
+        let s = p.slot
         let col = Color.course(c?.color ?? KBPalette.colors[0])
         let left = c.map { store.remaining($0) } ?? 0
         return HStack(spacing: 0) {
@@ -428,6 +438,7 @@ struct HomeView: View {
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(col.opacity(0.13))
                         .clipShape(Capsule())
+                    if p.isMoved { KBChip(text: "调课", tint: KB.makeupGold) }
                     if let c, c.babyIDs.count > 1, let n = ownerName(t, c) {
                         KBChip(text: n)
                     }
@@ -454,6 +465,7 @@ struct HomeView: View {
                     KBButton(title: "打卡", icon: "checkmark.circle.fill", tint: col) {
                         sheet = .checkIn(t, date)
                     }
+                    moveMenu(p, date: date, tint: col)
                 }
             }
             .padding(.horizontal, 12)
@@ -501,6 +513,62 @@ struct HomeView: View {
         }
         .background(col.opacity(0.07))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// ⋯ 菜单：调课 / 撤销调课
+    private func moveMenu(_ p: Store.PlannedLesson, date: Date, tint: Color) -> some View {
+        Menu {
+            Button {
+                moving = MoveTarget(template: p.template, date: date)
+            } label: {
+                Label("调课到其他时间", systemImage: "arrow.left.arrow.right")
+            }
+            if let m = p.move {
+                Button(role: .destructive) {
+                    store.cancelMove(m.id)
+                } label: {
+                    Label("撤销这次调课", systemImage: "arrow.uturn.backward")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(.subheadline, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 42, height: 44)
+                .background(KB.card)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(KB.line, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("更多操作")
+    }
+
+    /// 被调走的那节课：灰行 + 撤销
+    private func movedOutRow(_ t: LessonTemplate, _ m: LessonMove) -> some View {
+        let fromSlot = t.slot(for: KBDate.cal.component(.weekday, from: m.from))
+        return HStack(spacing: 8) {
+            Image(systemName: "arrow.left.arrow.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(KB.dim)
+            Text("\(store.course(t.courseID)?.name ?? "课程") \(fromSlot.timeText)")
+                .font(.system(.caption))
+                .foregroundStyle(KB.dim)
+                .strikethrough()
+            Spacer(minLength: 6)
+            Text("已调至 \(KBDate.ymd.string(from: m.to).suffix(5)) \(m.timeText)")
+                .font(.system(.caption2))
+                .foregroundStyle(KB.dim)
+            Button("撤销") { store.cancelMove(m.id) }
+                .font(.system(.caption2, weight: .semibold))
+                .foregroundStyle(KB.accent)
+                .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(KB.bg)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// 剩余课时迷你环：外圈是已上比例，中间是剩余数字

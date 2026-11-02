@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published var ledger: [LedgerEntry] = [] {
         didSet { statsDirty = true }
     }
+    /// 调课记录：把某天的这节课挪到别的日期/时间
+    @Published var moves: [LessonMove] = []
 
     // MARK: - 课程索引
     //
@@ -112,6 +114,8 @@ final class Store: ObservableObject {
         var templates: [LessonTemplate]
         var ledger: [LedgerEntry]
         var currentBabyID: UUID?
+        /// 后加字段：可选，旧快照没有它也能解码
+        var moves: [LessonMove]?
     }
 
     /// 上次启动时本地数据无法解析。为 true 时禁止写盘，避免把坏文件覆盖掉。
@@ -130,6 +134,7 @@ final class Store: ObservableObject {
             courses = s.courses
             templates = s.templates
             ledger = s.ledger
+            moves = s.moves ?? []
             currentBabyID = s.currentBabyID ?? s.babies.first?.id
             loadFailed = false
         } catch {
@@ -148,7 +153,7 @@ final class Store: ObservableObject {
 
     private func snapshot() -> Snapshot {
         Snapshot(babies: babies, courses: courses, templates: templates,
-                 ledger: ledger, currentBabyID: currentBabyID)
+                 ledger: ledger, currentBabyID: currentBabyID, moves: moves)
     }
 
     private func write(_ s: Snapshot, to url: URL) {
@@ -315,6 +320,8 @@ final class Store: ObservableObject {
         // course(_:) 走字典索引，不再是 O(课程数) 扫描
         return templates.filter { t in
             guard t.weekdays.contains(w), let c = course(t.courseID), !c.archived else { return false }
+            // 这天被调走的课不再出现在原日期
+            guard moveAway(t.id, on: d) == nil else { return false }
             if holiday && (c.holidayOverride.map { !$0 } ?? skipHolidays) { return false }
             guard d >= KBDate.day(c.boughtAt) else { return false }
             guard let s = babyID else { return true }
@@ -327,12 +334,104 @@ final class Store: ObservableObject {
         }
     }
 
+    // MARK: - 调课
+
+    /// 界面上的一节课：模板正常展开，或从别处调过来
+    struct PlannedLesson: Identifiable, Hashable {
+        let template: LessonTemplate
+        let date: Date
+        let slot: DaySlot
+        /// 非空 = 这节课是调课调来的
+        let move: LessonMove?
+
+        var id: String {
+            "\(template.id)-\(Int(date.timeIntervalSince1970))-\(move?.id.uuidString ?? "n")"
+        }
+        var isMoved: Bool { move != nil }
+    }
+
+    /// 这节课在这天是否被调走
+    func moveAway(_ templateID: UUID, on day: Date) -> LessonMove? {
+        moves.first { $0.templateID == templateID && KBDate.isSameDay($0.from, day) }
+    }
+
+    private func visible(_ t: LessonTemplate, _ c: Course, babyID: UUID?) -> Bool {
+        guard let s = babyID else { return true }
+        if let owner = t.babyID { return owner == s }
+        return c.babyIDs.contains(s)
+    }
+
+    /// 某天从别处调过来的课
+    func movedIn(on day: Date, babyID: UUID?) -> [(template: LessonTemplate, move: LessonMove)] {
+        moves.compactMap { m -> (LessonTemplate, LessonMove)? in
+            guard KBDate.isSameDay(m.to, day),
+                  let t = templates.first(where: { $0.id == m.templateID }),
+                  let c = course(t.courseID), !c.archived,
+                  visible(t, c, babyID: babyID) else { return nil }
+            return (t, m)
+        }
+        .sorted { ($0.move.hour, $0.move.minute) < ($1.move.hour, $1.move.minute) }
+    }
+
+    /// 被调走的一节课
+    struct MovedOut: Identifiable, Hashable {
+        let template: LessonTemplate
+        let move: LessonMove
+        var id: UUID { move.id }
+    }
+
+    /// 某天原本有课、但这天被调走的（用来显示灰行 + 撤销）
+    func movedOut(on day: Date, babyID: UUID?) -> [MovedOut] {
+        let w = KBDate.cal.component(.weekday, from: day)
+        let d = KBDate.day(day)
+        return moves.compactMap { m -> MovedOut? in
+            guard KBDate.isSameDay(m.from, day),
+                  let t = templates.first(where: { $0.id == m.templateID }),
+                  t.weekdays.contains(w),
+                  let c = course(t.courseID), !c.archived,
+                  d >= KBDate.day(c.boughtAt),
+                  visible(t, c, babyID: babyID) else { return nil }
+            return MovedOut(template: t, move: m)
+        }
+    }
+
+    /// 某天完整的课表（模板展开 + 调进来的），按时间排序
+    func planned(on day: Date, babyID: UUID?) -> [PlannedLesson] {
+        let w = KBDate.cal.component(.weekday, from: day)
+        var out: [PlannedLesson] = lessons(on: day, babyID: babyID).map { t in
+            PlannedLesson(template: t, date: day,
+                          slot: t.slot(for: w), move: moveAway(t.id, on: day))
+        }
+        for (t, m) in movedIn(on: day, babyID: babyID) {
+            out.append(PlannedLesson(template: t, date: day,
+                                     slot: m.slot(for: t), move: m))
+        }
+        return out.sorted { ($0.slot.hour, $0.slot.minute) < ($1.slot.hour, $1.slot.minute) }
+    }
+
+    /// 把某天的这节课调到另一天/另一个时间（同一节多次调课以最后一次为准）
+    func moveLesson(templateID: UUID, from: Date, to: Date,
+                    hour: Int, minute: Int, note: String) {
+        moves.removeAll {
+            $0.templateID == templateID && KBDate.isSameDay($0.from, from)
+        }
+        moves.append(LessonMove(templateID: templateID,
+                                from: KBDate.day(from), to: KBDate.day(to),
+                                hour: hour, minute: minute, note: note))
+        save()
+    }
+
+    func cancelMove(_ id: UUID) {
+        moves.removeAll { $0.id == id }
+        save()
+    }
+
     /// 未来 N 天内有课的日期集合
     func upcomingDays(days: Int, babyID: UUID?) -> [Date] {
         let today = KBDate.day(Date())
         return (0..<days).compactMap { off -> Date? in
             guard let d = KBDate.cal.date(byAdding: .day, value: off, to: today) else { return nil }
-            return lessons(on: d, babyID: babyID).isEmpty ? nil : d
+            return planned(on: d, babyID: babyID).isEmpty ? nil : d
         }
     }
 

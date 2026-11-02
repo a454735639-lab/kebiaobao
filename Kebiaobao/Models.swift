@@ -207,6 +207,45 @@ struct DaySlot: Identifiable, Codable, Hashable {
     var dayName: String { KBDate.weekdayName(weekday) }
 }
 
+/// 一次调课：把某天的这节课挪到另一天 / 另一个时间。
+/// 只影响那一天，不改每周排课模板；原日期不再显示这节课。
+struct LessonMove: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var templateID: UUID
+    var from: Date            // 原上课日（当天 0 点）
+    var to: Date              // 改到的日期（当天 0 点）
+    var hour: Int
+    var minute: Int
+    var note: String = ""
+
+    init(id: UUID = UUID(), templateID: UUID, from: Date, to: Date,
+         hour: Int, minute: Int, note: String = "") {
+        self.id = id; self.templateID = templateID
+        self.from = from; self.to = to
+        self.hour = hour; self.minute = minute; self.note = note
+    }
+
+    /// 手写解码：后加字段在旧快照里不存在，合成的 init(from:) 会直接抛错
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        templateID = try c.decode(UUID.self, forKey: .templateID)
+        from = try c.decode(Date.self, forKey: .from)
+        to = try c.decode(Date.self, forKey: .to)
+        hour = try c.decodeIfPresent(Int.self, forKey: .hour) ?? 0
+        minute = try c.decodeIfPresent(Int.self, forKey: .minute) ?? 0
+        note = try c.decodeIfPresent(String.self, forKey: .note) ?? ""
+    }
+
+    var timeText: String { String(format: "%02d:%02d", hour, minute) }
+
+    func slot(for template: LessonTemplate) -> DaySlot {
+        DaySlot(weekday: KBDate.cal.component(.weekday, from: to),
+                hour: hour, minute: minute,
+                teacher: template.teacher, place: template.place)
+    }
+}
+
 struct LedgerEntry: Identifiable, Codable, Hashable {
     var id = UUID()
     var courseID: UUID
