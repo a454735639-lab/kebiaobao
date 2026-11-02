@@ -25,15 +25,16 @@ struct HomeView: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         header
-                        statCard
                         todayLessonsCard
                         upcomingCard
+                        statCard
                         todayCard
                         Color.clear.frame(height: 80)
                     }
                     .padding(.horizontal, 16)
                 }
                 .safeAreaInset(edge: .top) { Color.clear.frame(height: 0) }
+                .onReceive(ticker) { now = $0 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .navigationBar)
@@ -101,8 +102,9 @@ struct HomeView: View {
                         if store.allBabies {
                             Text("\(store.babies.count) 个宝贝 · \(store.courses(for: nil).count) 门课程")
                                 .font(.system(.caption2)).foregroundStyle(KB.dim)
-                        } else if let bd = store.currentBaby?.birthday {
-                            Text("生日 \(KBDate.cnFull.string(from: bd))")
+                        } else {
+                            // 副标题给当天有效信息，生日对日常使用没帮助
+                            Text(todaySummary)
                                 .font(.system(.caption2)).foregroundStyle(KB.dim)
                         }
                     }
@@ -126,123 +128,174 @@ struct HomeView: View {
 
     // MARK: - 统计
 
+    /// 头像下的副标题：「今天 2 节课 · 3 门在读」
+    private var todaySummary: String {
+        let today = KBDate.day(now)
+        let n = store.lessons(on: today, babyID: store.scope).count
+        let active = store.courses(for: store.scope).filter { store.remaining($0) > 0 }.count
+        return n == 0 ? "今天没有课 · \(active) 门在读" : "今天 \(n) 节课 · \(active) 门在读"
+    }
+
+    /// 今天还没上的最近一节，返回「距钢琴 1 小时 20 分」
+    private func nextLessonHint(_ items: [LessonTemplate]) -> String? {
+        let wd = KBDate.cal.component(.weekday, from: now)
+        var best: (Date, LessonTemplate)?
+        for t in items {
+            let s = t.slot(for: wd)
+            var comps = KBDate.cal.dateComponents([.year, .month, .day], from: now)
+            comps.hour = s.hour
+            comps.minute = s.minute
+            guard let at = KBDate.cal.date(from: comps), at > now else { continue }
+            if best == nil || at < best!.0 { best = (at, t) }
+        }
+        guard let (at, t) = best else { return nil }
+        let mins = max(1, Int(at.timeIntervalSince(now) / 60))
+        let name = store.course(t.courseID)?.name ?? "课程"
+        if mins < 60 { return "距 \(name) \(mins) 分钟" }
+        let h = mins / 60, m = mins % 60
+        return m == 0 ? "距 \(name) \(h) 小时" : "距 \(name) \(h) 小时 \(m) 分"
+    }
+
     private var statCard: some View {
         let list = store.courses(for: store.scope)
         let remain = store.totalRemaining(babyID: store.scope)
-        // 进行中 = 还有剩余课时的课程（原来与「总课程」都是 list.count，恒等）
         let active = list.filter { store.remaining($0) > 0 }.count
         return HStack(spacing: 0) {
-            heroStat("\(list.count)", "总课程")
-            heroDivider
-            heroStat("\(active)", "进行中")
-            heroDivider
-            heroStat("\(remain)", "剩余课时", warn: remain <= 3)
+            statInline("\(list.count) 门", "课程")
+            statDivider
+            statInline("\(active) 门", "在读")
+            statDivider
+            statInline("\(remain) 节", "剩余", tint: remain <= 3 ? KB.danger : KB.accent)
         }
-        .padding(.vertical, 18)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity)
-        .background(KB.accentGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: KB.accent.opacity(0.30), radius: 12, x: 0, y: 6)
+        .background(KB.card)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(KB.line, lineWidth: 1)
+        )
     }
 
-    private func heroStat(_ value: String, _ label: String, warn: Bool = false) -> some View {
-        VStack(spacing: 5) {
+    private func statInline(_ value: String, _ label: String, tint: Color = KB.text) -> some View {
+        HStack(spacing: 4) {
             Text(value)
-                .font(.system(.title, design: .rounded, weight: .bold))
-                .foregroundStyle(warn ? KB.onAccentWarn : KB.onAccent)
+                .font(.system(.subheadline, weight: .semibold))
+                .foregroundStyle(tint)
             Text(label)
-                .font(.system(.caption2, weight: .medium))
-                .foregroundStyle(KB.onAccent.opacity(0.92))
+                .font(.system(.caption2))
+                .foregroundStyle(KB.dim)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var heroDivider: some View {
-        Rectangle().fill(KB.onAccent.opacity(0.22)).frame(width: 1, height: 32)
+    private var statDivider: some View {
+        Rectangle().fill(KB.line).frame(width: 1, height: 18)
     }
 
-    // MARK: - 近 3 天课程
+    // MARK: - 接下来 3 天
 
+    /// 从明天起的 3 天：横向日期条 + 选中那天的课
+    /// （今天单独在上一张卡片里，这里不重复）
     private var upcomingCard: some View {
-        let days = store.upcomingDays(days: 3, babyID: store.scope)
+        let base = KBDate.day(now)
+        let days: [Date] = (1...3).compactMap {
+            KBDate.cal.date(byAdding: .day, value: $0, to: base)
+        }
+        let sel = upcomingSel.flatMap { picked in
+            days.first { KBDate.isSameDay($0, picked) }
+        } ?? days[0]
+        let items = store.lessons(on: sel, babyID: store.scope)
+
         return Card {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionHeader(icon: "calendar.badge.clock", title: "近 3 天课程")
-                    Text(KBDate.mdhm.string(from: Date()).prefix(10))
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
-                }
-                if days.isEmpty {
-                    EmptyHint(icon: "calendar", title: "近 3 天暂无排课")
-                } else {
+                SectionHeader(icon: "calendar.badge.clock", title: "接下来")
+                HStack(spacing: 8) {
                     ForEach(days, id: \.self) { d in
-                        dayBlock(d)
+                        dayChip(d, sel: sel)
+                    }
+                }
+                if items.isEmpty {
+                    Text("这天没有排课")
+                        .font(.system(.caption)).foregroundStyle(KB.dim)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 10)
+                } else {
+                    ForEach(items) { t in
+                        compactRow(t, date: sel)
                     }
                 }
             }
         }
     }
 
-    private func dayBlock(_ date: Date) -> some View {
-        let today = KBDate.day(Date())
-        let tomorrow = KBDate.cal.date(byAdding: .day, value: 1, to: today)
-        let label: String = KBDate.isSameDay(date, today) ? "今天"
-            : (tomorrow.map { KBDate.isSameDay(date, $0) } == true ? "明天" : "后天")
-        let items = store.lessons(on: date, babyID: store.scope)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                KBChip(text: label, solid: true)
-                Text("\(date, format: .dateTime.month().day()) \(KBDate.weekdayName(KBDate.cal.component(.weekday, from: date)))")
-                    .font(.system(.caption)).foregroundStyle(KB.dim)
-                if let hl = Holiday.label(date) {
-                    KBChip(text: hl, tint: Holiday.isHoliday(date) ? KB.danger : KB.warn)
+    private func dayChip(_ d: Date, sel: Date) -> some View {
+        let on = KBDate.isSameDay(d, sel)
+        let n = store.lessons(on: d, babyID: store.scope).count
+        let diff = KBDate.cal.dateComponents([.day], from: KBDate.day(now), to: d).day ?? 0
+        let label = diff == 1 ? "明天"
+            : (diff == 2 ? "后天"
+               : KBDate.weekdayName(KBDate.cal.component(.weekday, from: d)))
+        return Button {
+            upcomingSel = d
+        } label: {
+            VStack(spacing: 5) {
+                Text(label)
+                    .font(.system(.caption, weight: .semibold))
+                    .foregroundStyle(on ? KB.accent : KB.text)
+                HStack(spacing: 3) {
+                    if n == 0 {
+                        Text("无课")
+                            .font(.system(size: 9))
+                            .foregroundStyle(KB.dim)
+                    } else {
+                        ForEach(0..<min(n, 4), id: \.self) { _ in
+                            Circle()
+                                .fill(on ? KB.accent : KB.accent.opacity(0.5))
+                                .frame(width: 4, height: 4)
+                        }
+                        if n > 4 {
+                            Text("+\(n - 4)")
+                                .font(.system(size: 9))
+                                .foregroundStyle(KB.dim)
+                        }
+                    }
                 }
+                .frame(height: 10)
             }
-            ForEach(items) { t in
-                lessonRow(t, date: date)
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(on ? KB.accentSoft : KB.bg)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
+        .buttonStyle(.plain)
     }
 
-    private func lessonRow(_ t: LessonTemplate, date: Date) -> some View {
+    /// 只读的紧凑行（操作入口在「今日课程」里）
+    private func compactRow(_ t: LessonTemplate, date: Date) -> some View {
         let c = store.course(t.courseID)
         let s = t.slot(for: KBDate.cal.component(.weekday, from: date))
         let col = Color.course(c?.color ?? KBPalette.colors[0])
-        return HStack(spacing: 0) {
-            ColorRail(color: col)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Text(c?.name ?? "课程")
-                        .font(.system(.subheadline, weight: .semibold)).foregroundStyle(KB.text)
-                    Text(s.timeText)
-                        .font(.system(.caption, weight: .semibold)).foregroundStyle(col)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(col.opacity(0.13))
-                        .clipShape(Capsule())
-                    Spacer()
-                    Text("剩余 \(c.map { store.remaining($0) } ?? 0) 节")
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
-                }
-                HStack(spacing: 10) {
-                    Label(s.teacher.isEmpty ? "—" : s.teacher, systemImage: "person")
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
-                    Label(s.place.isEmpty ? "—" : s.place, systemImage: "mappin.and.ellipse")
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
-                }
-                HStack(spacing: 10) {
-                    KBButton(title: "请假", filled: false, tint: KB.dim) {
-                        sheet = .manual(t, date, .leave)
-                    }
-                    KBButton(title: "打卡", icon: "checkmark.circle.fill", tint: col) {
-                        sheet = .manual(t, date, .consume)
-                    }
-                }
+        return HStack(spacing: 8) {
+            Circle().fill(col).frame(width: 7, height: 7)
+            Text(s.timeText)
+                .font(.system(.caption, weight: .semibold))
+                .foregroundStyle(col)
+            Text(c?.name ?? "课程")
+                .font(.system(.subheadline))
+                .foregroundStyle(KB.text)
+            Spacer(minLength: 6)
+            if !s.place.isEmpty {
+                Text(s.place)
+                    .font(.system(.caption2))
+                    .foregroundStyle(KB.dim)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
         }
-        .background(col.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(col.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     // MARK: - 今日 / 在读课程
@@ -314,6 +367,20 @@ struct HomeView: View {
                         Text("\(lunar.monthName)月\(lunar.dayName)")
                             .font(.system(.caption2)).foregroundStyle(KB.dim)
                     }
+                }
+                // 距下一节还有多久：只在今天还有没上的课时显示
+                if let hint = nextLessonHint(items) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "clock")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(hint)
+                            .font(.system(.caption2, weight: .semibold))
+                    }
+                    .foregroundStyle(KB.warn)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(KB.warn.opacity(0.12))
+                    .clipShape(Capsule())
                 }
                 if items.isEmpty {
                     HStack(spacing: 6) {
@@ -403,7 +470,8 @@ struct HomeView: View {
                     if !c.tag.isEmpty { KBChip(text: c.tag, tint: col) }
                     Spacer()
                     Text("¥\(Int(c.pricePerLesson))/节")
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
+                        .font(.system(.caption2)).foregroundStyle(KB.dim)
+                    miniRing(left: left, total: c.total, color: col)
                 }
                 KBProgress(value: poolName == nil ? used : store.poolConsumed(store.pool(of: c.id)?.id ?? c.id),
                            total: store.pool(of: c.id)?.total ?? c.total,
@@ -427,5 +495,25 @@ struct HomeView: View {
         }
         .background(col.opacity(0.07))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// 剩余课时迷你环：外圈是已上比例，中间是剩余数字
+    private func miniRing(left: Int, total: Int, color: Color) -> some View {
+        let used = total > 0 ? Double(max(0, total - left)) / Double(total) : 1
+        return ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: 2.4)
+            Circle()
+                .trim(from: 0, to: min(1, max(0, used)))
+                .stroke(color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text("\(max(0, left))")
+                .font(.system(size: 9, weight: .bold))
+                .minimumScaleFactor(0.55)
+                .lineLimit(1)
+                .foregroundStyle(color)
+                .padding(.horizontal, 2)
+        }
+        .frame(width: 24, height: 24)
+        .accessibilityLabel("剩余 \(max(0, left)) 节")
     }
 }

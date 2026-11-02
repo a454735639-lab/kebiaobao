@@ -84,34 +84,28 @@ struct CourseDetailView: View {
     }
 
     private var progressCard: some View {
-        // 挂年卡的课：进度条走池子口径（多门课多宝宝共用一张卡）
+        // 挂年卡的课：进度走池子口径（多门课多宝宝共用一张卡）
         let pool = store.pool(of: current.id) ?? current
         let used = store.poolConsumed(pool.id)
         let total = pool.total
-        let left = total - used
+        let left = max(0, total - used)
         let shared = pool.id != current.id
         let col = Color.course(current.color)
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(icon: "chart.pie.fill", title: shared ? "课时进度 · 共用「\(pool.name)」" : "课时进度",
-                              tint: col) {
-                    Text("\(used)/\(total) 节")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(left <= 3 ? KB.warn : col)
-                }
-                KBProgress(value: used, total: total,
-                           color: left <= 0 ? col : (left <= 3 ? KB.warn : col))
-                HStack {
-                    Text("剩余 \(max(0, left)) 节")
-                        .font(.system(.caption, weight: .semibold))
-                        .foregroundStyle(left <= 3 ? KB.warn : KB.text)
-                    Spacer()
-                    Text("剩余价值 ¥\(String(format: "%.2f", store.remainingValue(current.id)))")
-                        .font(.system(.caption)).foregroundStyle(KB.dim)
-                }
+        return HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(icon: "chart.pie.fill",
+                              title: shared ? "课时进度 · 共用「\(pool.name)」" : "课时进度",
+                              tint: col)
+                Text("已上 \(used) / \(total) 节")
+                    .font(.system(.caption))
+                    .foregroundStyle(KB.dim)
+                Text(left <= 3 ? "只剩 \(left) 节，该续费了" : "剩余价值 ¥\(String(format: "%.2f", store.remainingValue(current.id)))")
+                    .font(.system(.caption, weight: left <= 3 ? .semibold : .regular))
+                    .foregroundStyle(left <= 3 ? KB.warn : KB.dim)
                 if shared {
-                    Text("本课已上 \(store.consumed(current.id)) 节 · 池内共 \(store.courses.filter { $0.poolID == pool.id && !$0.archived }.count) 门课共用")
-                        .font(.system(.caption2)).foregroundStyle(KB.dim)
+                    Text("本课已上 \(store.consumed(current.id)) 节 · 池内 \(store.courses.filter { $0.poolID == pool.id && !$0.archived }.count) 门课共用")
+                        .font(.system(.caption2))
+                        .foregroundStyle(KB.dim)
                 }
                 HStack(spacing: 10) {
                     KBButton(title: "续费", filled: false, tint: col) { renew = true }
@@ -119,12 +113,40 @@ struct CourseDetailView: View {
                         KBButton(title: "加排课", icon: "calendar.badge.plus", tint: col) { addTemplate = true }
                     }
                 }
+                .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+            progressRing(used: used, total: total, left: left, color: col)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(col.opacity(0.09))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    /// 大进度环：外圈是已上比例，中间是剩余节数
+    private func progressRing(used: Int, total: Int, left: Int, color: Color) -> some View {
+        let ratio = total > 0 ? Double(max(0, min(used, total))) / Double(total) : 0
+        return ZStack {
+            Circle()
+                .stroke(color.opacity(0.16), lineWidth: 7)
+            Circle()
+                .trim(from: 0, to: ratio)
+                .stroke(color, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: -1) {
+                Text("\(left)")
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .foregroundStyle(left <= 3 ? KB.warn : color)
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text("剩余")
+                    .font(.system(size: 9))
+                    .foregroundStyle(KB.dim)
             }
         }
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(col).frame(width: 4)
-        }
+        .frame(width: 78, height: 78)
+        .accessibilityLabel("剩余 \(left) 节，已上 \(used) 节，共 \(total) 节")
     }
 
     /// 年卡详情：列出挂在它下面的课程
@@ -337,8 +359,14 @@ struct LedgerRow: View {
             ColorRail(color: col)
             HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(store.course(entry.courseID)?.name ?? "课程")
-                    .font(.system(.subheadline, weight: .medium)).foregroundStyle(KB.text)
+                HStack(spacing: 6) {
+                    Text(store.course(entry.courseID)?.name ?? "课程")
+                        .font(.system(.subheadline, weight: .medium)).foregroundStyle(KB.text)
+                    // 类型徽章：扫一眼就知道是打卡 / 充值 / 请假
+                    KBChip(text: entry.kind.label,
+                           tint: entry.kind == .leave ? KB.warn
+                               : (entry.delta > 0 ? KB.accent : col))
+                }
                 HStack(spacing: 4) {
                     Text(KBDate.mdhm.string(from: entry.date))
                         .font(.system(.caption2)).foregroundStyle(KB.dim)

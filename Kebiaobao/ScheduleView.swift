@@ -93,7 +93,7 @@ struct ScheduleView: View {
     }
 
     private var weekCard: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             HStack {
                 Button { shift(-1) } label: {
                     Image(systemName: "chevron.left")
@@ -108,12 +108,63 @@ struct ScheduleView: View {
                 }
             }
             .padding(.horizontal, 4)
-            .padding(.bottom, 2)
 
-            ForEach(weekDays, id: \.self) { d in
-                weekSection(d)
+            // 7 天横向条：有课的日子下面有小圆点
+            HStack(spacing: 4) {
+                ForEach(weekDays, id: \.self) { d in
+                    weekStripeCell(d)
+                }
+            }
+
+            weekSection(selected)
+        }
+    }
+
+    /// 周条里的一天
+    private func weekStripeCell(_ d: Date) -> some View {
+        let on = KBDate.isSameDay(d, selected)
+        let isToday = KBDate.isSameDay(d, Date())
+        let n = store.lessons(on: d, babyID: store.scope).count
+        let wd = cal.component(.weekday, from: d)
+        let day = cal.component(.day, from: d)
+        let wdShort = KBDate.weekdayName(wd).replacingOccurrences(of: "周", with: "")
+        return Button {
+            selected = KBDate.day(d)
+        } label: {
+            VStack(spacing: 3) {
+                Text(wdShort)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(on ? KB.onAccent.opacity(0.9) : KB.dim)
+                Text("\(day)")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .foregroundStyle(on ? KB.onAccent : (isToday ? KB.accent : KB.text))
+                HStack(spacing: 2) {
+                    if n > 0 {
+                        ForEach(0..<min(n, 3), id: \.self) { _ in
+                            Circle()
+                                .fill(on ? KB.onAccent : KB.accent)
+                                .frame(width: 3, height: 3)
+                        }
+                    } else {
+                        Circle().fill(Color.clear).frame(width: 3, height: 3)
+                    }
+                }
+                .frame(height: 4)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(KB.accentGradient)
+                } else {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(isToday ? KB.accentSoft : KB.bg)
+                }
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(KBDate.weekdayName(wd)) \(day) 日，\(n) 节课")
     }
 
     private var weekTitle: String {
@@ -317,39 +368,58 @@ struct ScheduleView: View {
     private func row(_ t: LessonTemplate, on day: Date) -> some View {
         let c = store.course(t.courseID)
         let s = t.slot(for: KBDate.cal.component(.weekday, from: day))
-        let colHex = c?.color ?? KBPalette.colors[0]
-        let col = Color.course(colHex)
-        return HStack(spacing: 12) {
-            VStack(spacing: 3) {
+        let col = Color.course(c?.color ?? KBPalette.colors[0])
+        return HStack(alignment: .top, spacing: 0) {
+            // 左侧时间
+            VStack(alignment: .trailing, spacing: 2) {
                 Text(s.timeText)
-                    .font(.system(.caption, weight: .semibold)).foregroundStyle(col)
-                Text("\(t.deduct)节").font(.system(.caption2)).foregroundStyle(KB.dim)
-            }
-            .frame(minWidth: 52)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(c?.name ?? "课程")
-                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(KB.text)
-                Text([s.teacher, s.place].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(.caption)).foregroundStyle(KB.dim)
-            }
-            Spacer()
-            Button { selected = day; sheet = .checkIn(t) } label: {
-                Text("打卡")
                     .font(.system(.caption, weight: .semibold))
-                    .foregroundStyle(KB.onAccent)
-                    .padding(.horizontal, 13).padding(.vertical, 6)
-                    .background(LinearGradient(colors: [Color.course(colHex, deep: true), col],
-                                               startPoint: .top, endPoint: .bottom))
-                    .clipShape(Capsule())
+                    .foregroundStyle(col)
+                Text("\(t.deduct)节")
+                    .font(.system(size: 9))
+                    .foregroundStyle(KB.dim)
             }
-            .buttonStyle(.plain)
-        }
-        .padding(11)
-        .background(col.opacity(0.07))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(col).frame(width: 3.5)
+            .frame(width: 44, alignment: .trailing)
+
+            // 轴线 + 圆点
+            VStack(spacing: 0) {
+                Circle()
+                    .fill(col)
+                    .frame(width: 7, height: 7)
+                    .padding(.top, 5)
+                Rectangle()
+                    .fill(KB.line)
+                    .frame(width: 1.5)
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(width: 22)
+
+            // 课程卡
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(c?.name ?? "课程")
+                        .font(.system(.subheadline, weight: .semibold))
+                        .foregroundStyle(KB.text)
+                    Text([s.teacher, s.place].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.system(.caption))
+                        .foregroundStyle(KB.dim)
+                }
+                Spacer(minLength: 6)
+                Button { selected = day; sheet = .checkIn(t) } label: {
+                    Text("打卡")
+                        .font(.system(.caption, weight: .semibold))
+                        .foregroundStyle(KB.onAccent)
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 6)
+                        .background(LinearGradient(colors: [col.opacity(0.86), col],
+                                                   startPoint: .top, endPoint: .bottom))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(11)
+            .background(col.opacity(0.07))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 }
