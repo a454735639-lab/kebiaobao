@@ -4,6 +4,12 @@ struct HomeView: View {
 
     @EnvironmentObject var store: Store
     @State private var sheet: HomeSheet?
+    /// 每 30 秒走一次，用来刷新「距下一节」倒计时
+    @State private var now = Date()
+    /// 「接下来」里选中的日期
+    @State private var upcomingSel: Date?
+
+    private let ticker = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     enum HomeSheet: Identifiable, Hashable {
         case addCourse, checkIn(LessonTemplate, Date), ledger
