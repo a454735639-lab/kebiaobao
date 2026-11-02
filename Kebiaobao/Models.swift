@@ -239,7 +239,8 @@ struct LessonMove: Identifiable, Codable, Hashable {
 
     var timeText: String { String(format: "%02d:%02d", hour, minute) }
 
-    func slot(for template: LessonTemplate) -> DaySlot {
+    /// 调课后的实际安排：时间用调课时间，老师/地点沿用模板
+    func movedSlot(of template: LessonTemplate) -> DaySlot {
         DaySlot(weekday: KBDate.cal.component(.weekday, from: to),
                 hour: hour, minute: minute,
                 teacher: template.teacher, place: template.place)

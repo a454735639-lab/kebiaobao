@@ -404,7 +404,7 @@ final class Store: ObservableObject {
         }
         for (t, m) in movedIn(on: day, babyID: babyID) {
             out.append(PlannedLesson(template: t, date: day,
-                                     slot: m.slot(for: t), move: m))
+                                     slot: m.movedSlot(of: t), move: m))
         }
         return out.sorted { ($0.slot.hour, $0.slot.minute) < ($1.slot.hour, $1.slot.minute) }
     }
