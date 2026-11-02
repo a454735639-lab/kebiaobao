@@ -362,15 +362,22 @@ final class Store: ObservableObject {
     }
 
     /// 某天从别处调过来的课
-    func movedIn(on day: Date, babyID: UUID?) -> [(template: LessonTemplate, move: LessonMove)] {
-        moves.compactMap { m -> (LessonTemplate, LessonMove)? in
+    func movedIn(on day: Date, babyID: UUID?) -> [MovedIn] {
+        moves.compactMap { m -> MovedIn? in
             guard KBDate.isSameDay(m.to, day),
                   let t = templates.first(where: { $0.id == m.templateID }),
                   let c = course(t.courseID), !c.archived,
                   visible(t, c, babyID: babyID) else { return nil }
-            return (t, m)
+            return MovedIn(template: t, move: m)
         }
         .sorted { ($0.move.hour, $0.move.minute) < ($1.move.hour, $1.move.minute) }
+    }
+
+    /// 从别处调进来的一节课
+    struct MovedIn: Identifiable, Hashable {
+        let template: LessonTemplate
+        let move: LessonMove
+        var id: UUID { move.id }
     }
 
     /// 被调走的一节课
@@ -398,15 +405,21 @@ final class Store: ObservableObject {
     /// 某天完整的课表（模板展开 + 调进来的），按时间排序
     func planned(on day: Date, babyID: UUID?) -> [PlannedLesson] {
         let w = KBDate.cal.component(.weekday, from: day)
-        var out: [PlannedLesson] = lessons(on: day, babyID: babyID).map { t in
-            PlannedLesson(template: t, date: day,
-                          slot: t.slot(for: w), move: moveAway(t.id, on: day))
-        }
-        for (t, m) in movedIn(on: day, babyID: babyID) {
+        var out: [PlannedLesson] = []
+        for t in lessons(on: day, babyID: babyID) {
+            let s: DaySlot = t.slot(for: w)
             out.append(PlannedLesson(template: t, date: day,
-                                     slot: m.movedSlot(of: t), move: m))
+                                     slot: s, move: moveAway(t.id, on: day)))
         }
-        return out.sorted { ($0.slot.hour, $0.slot.minute) < ($1.slot.hour, $1.slot.minute) }
+        for pair in movedIn(on: day, babyID: babyID) {
+            let t: LessonTemplate = pair.template
+            let m: LessonMove = pair.move
+            let s: DaySlot = m.movedSlot(of: t)
+            out.append(PlannedLesson(template: t, date: day, slot: s, move: m))
+        }
+        return out.sorted {
+            ($0.slot.hour, $0.slot.minute) < ($1.slot.hour, $1.slot.minute)
+        }
     }
 
     /// 把某天的这节课调到另一天/另一个时间（同一节多次调课以最后一次为准）
