@@ -347,9 +347,9 @@ struct ScheduleView: View {
                             .foregroundStyle(KB.dim)
                             .lineLimit(1)
                     }
-                    ForEach(items.prefix(2)) { t in
-                        let s = t.slot(for: wd)
-                        let c = store.course(t.courseID)
+                    ForEach(items.prefix(2)) { p in
+                        let s = p.daySlot
+                        let c = store.course(p.template.courseID)
                         let colHex = c?.color ?? KBPalette.colors[0]
                         let col = Color.course(colHex)
                         VStack(spacing: 0) {
