@@ -151,7 +151,7 @@ struct HomeView: View {
     private func nextLessonHint(_ items: [Store.PlannedLesson]) -> String? {
         var best: (Date, Store.PlannedLesson)?
         for p in items {
-            let s = p.slot
+            let s = p.daySlot
             var comps = KBDate.cal.dateComponents([.year, .month, .day], from: now)
             comps.hour = s.hour
             comps.minute = s.minute
@@ -284,7 +284,7 @@ struct HomeView: View {
     /// 只读的紧凑行（操作入口在「今日课程」里）
     private func compactRow(_ p: Store.PlannedLesson) -> some View {
         let c = store.course(p.template.courseID)
-        let s = p.slot
+        let s = p.daySlot
         let col = Color.course(c?.color ?? KBPalette.colors[0])
         return HStack(spacing: 8) {
             Circle().fill(col).frame(width: 7, height: 7)
@@ -424,7 +424,7 @@ struct HomeView: View {
     private func todayRow(_ p: Store.PlannedLesson, date: Date) -> some View {
         let t = p.template
         let c = store.course(t.courseID)
-        let s = p.slot
+        let s = p.daySlot
         let col = Color.course(c?.color ?? KBPalette.colors[0])
         let left = c.map { store.remaining($0) } ?? 0
         return HStack(spacing: 0) {

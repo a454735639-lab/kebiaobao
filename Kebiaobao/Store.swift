@@ -340,7 +340,7 @@ final class Store: ObservableObject {
     struct PlannedLesson: Identifiable, Hashable {
         let template: LessonTemplate
         let date: Date
-        let slot: DaySlot
+        let daySlot: DaySlot
         /// 非空 = 这节课是调课调来的
         let move: LessonMove?
 
@@ -409,16 +409,16 @@ final class Store: ObservableObject {
         for t in lessons(on: day, babyID: babyID) {
             let s: DaySlot = t.slot(for: w)
             out.append(PlannedLesson(template: t, date: day,
-                                     slot: s, move: moveAway(t.id, on: day)))
+                                     daySlot: s, move: moveAway(t.id, on: day)))
         }
         for pair in movedIn(on: day, babyID: babyID) {
             let t: LessonTemplate = pair.template
             let m: LessonMove = pair.move
             let s: DaySlot = m.movedSlot(of: t)
-            out.append(PlannedLesson(template: t, date: day, slot: s, move: m))
+            out.append(PlannedLesson(template: t, date: day, daySlot: s, move: m))
         }
         return out.sorted {
-            ($0.slot.hour, $0.slot.minute) < ($1.slot.hour, $1.slot.minute)
+            ($0.daySlot.hour, $0.daySlot.minute) < ($1.daySlot.hour, $1.daySlot.minute)
         }
     }
 

@@ -385,7 +385,7 @@ struct ScheduleView: View {
     private func row(_ p: Store.PlannedLesson, on day: Date) -> some View {
         let t = p.template
         let c = store.course(t.courseID)
-        let s = p.slot
+        let s = p.daySlot
         let col = Color.course(c?.color ?? KBPalette.colors[0])
         return HStack(alignment: .top, spacing: 0) {
             // 左侧时间
