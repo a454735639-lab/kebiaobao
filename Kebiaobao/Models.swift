@@ -262,17 +262,13 @@ struct LedgerEntry: Identifiable, Codable, Hashable {
     var prevPrice: Double? = nil
     /// 共用课时（年卡）时，这条记录属于哪个宝宝
     var babyID: UUID? = nil
-    /// 产生这条流水的排课模板。旧数据 / 手动记账为 nil。
-    /// 有了它，同一门课一天排两节（如上午正课 + 下午陪练）才能各自打卡；
-    /// 没有它时只能退回「同课程 + 同宝宝 + 同一天」的粗粒度判重。
-    var templateID: UUID? = nil
 
     init(id: UUID = UUID(), courseID: UUID, date: Date, delta: Int,
          kind: RecordKind, note: String, summary: String? = nil, unitPrice: Double? = nil,
-         prevPrice: Double? = nil, babyID: UUID? = nil, templateID: UUID? = nil) {
+         prevPrice: Double? = nil, babyID: UUID? = nil) {
         self.id = id; self.courseID = courseID; self.date = date; self.delta = delta
         self.kind = kind; self.note = note; self.summary = summary; self.unitPrice = unitPrice
-        self.prevPrice = prevPrice; self.babyID = babyID; self.templateID = templateID
+        self.prevPrice = prevPrice; self.babyID = babyID
     }
 
     /// 手写解码：`summary` / `unitPrice` 在旧快照里不存在
@@ -288,7 +284,6 @@ struct LedgerEntry: Identifiable, Codable, Hashable {
         unitPrice = try c.decodeIfPresent(Double.self, forKey: .unitPrice)
         prevPrice = try c.decodeIfPresent(Double.self, forKey: .prevPrice)
         babyID = try c.decodeIfPresent(UUID.self, forKey: .babyID)
-        templateID = try c.decodeIfPresent(UUID.self, forKey: .templateID)
     }
 }
 

@@ -956,8 +956,8 @@ struct CheckInSheet: View {
             .alert(item: $alert) { kind in
                 switch kind {
                 case .duplicate:
-                    return Alert(title: Text("这节课今天已经打过卡"),
-                                 message: Text("同一节课在同一天只能打一次。如需调整，请到课时流水里撤销或改备注。"),
+                    return Alert(title: Text("今天已经打过卡"),
+                                 message: Text("这门课今天已有打卡记录。如需调整，请到课时流水里撤销或改备注。"),
                                  dismissButton: .default(Text("好")) { dismiss() })
                 case .expired:
                     return Alert(title: Text("课程已过期"),

@@ -502,36 +502,32 @@ final class Store: ObservableObject {
 
     /// 这节课在这天是否已经打过卡。
     ///
-    /// 判重键的演变：原来只看「课程 + 宝宝 + 同一天」，于是同一门课一天排两节
-    /// （上午正课 + 下午陪练）时，第二节必然被判重复、打不了卡。
-    /// 现在优先按「排课模板 + 同一天」判重；没有 templateID 的流水
-    /// （手动记账、升级前的旧数据）才退回课程级判重。
-    private func hasCheckIn(courseID: UUID, templateID: UUID?, babyID: UUID?, on day: Date) -> Bool {
+    /// 判重键 =「课程 + 宝宝 + 同一天」。实际使用时一天不会排两节同门课，
+    /// 所以这个粒度是对的，而且顺带挡住了「不小心重复建了一条排课、
+    /// 结果同一节课被扣两次课时」这种误操作。
+    /// （这也是 checkIn 与 recordManual 共用的规则，抽出来避免两处写歪。）
+    private func hasCheckIn(courseID: UUID, babyID: UUID?, on day: Date) -> Bool {
         ledger.contains { e in
-            guard e.kind == .consume, KBDate.isSameDay(e.date, day) else { return false }
-            if let templateID {
-                if let t = e.templateID { return t == templateID }
-                // 旧流水没记模板：同课程同宝宝的当天记录仍算同一节，避免升级当天重复扣课
-                return e.courseID == courseID && e.babyID == babyID
-            }
-            return e.courseID == courseID && e.babyID == babyID
+            e.kind == .consume
+                && e.courseID == courseID
+                && e.babyID == babyID
+                && KBDate.isSameDay(e.date, day)
         }
     }
 
-    /// 打卡。同一天同一节课（同一宝宝）已有打卡记录时返回 .duplicate，不重复记账。
+    /// 打卡。同一天同一门课（同一宝宝）已有打卡记录时返回 .duplicate，不重复记账。
     @discardableResult
     func checkIn(_ template: LessonTemplate, on date: Date) -> CheckInResult {
         if isExpired(template.courseID) { return .expired }
         let day = KBDate.day(date)
         let who = owner(of: template)
-        if hasCheckIn(courseID: template.courseID, templateID: template.id,
-                      babyID: who, on: day) { return .duplicate }
+        if hasCheckIn(courseID: template.courseID, babyID: who, on: day) { return .duplicate }
         let entry = LedgerEntry(courseID: template.courseID, date: date,
                                 delta: -abs(template.deduct), kind: .consume,
                                 note: "正常上课",
                                 unitPrice: pool(of: template.courseID)?.pricePerLesson
                                            ?? course(template.courseID)?.pricePerLesson,
-                                babyID: who, templateID: template.id)
+                                babyID: who)
         lastEntryID = entry.id
         ledger.append(entry)
         save()
@@ -566,9 +562,8 @@ final class Store: ObservableObject {
         switch op {
         case .consume:
             if isExpired(courseID) { return .expired }
-            // 与排课打卡同一规则：同一天同课程同宝宝已有打卡就不重复扣。
-            // 手动记账没有模板，走课程级判重（templateID 传 nil）。
-            if hasCheckIn(courseID: courseID, templateID: nil, babyID: who, on: date) {
+            // 与排课打卡同一套规则：同一天同课程同宝宝已有打卡就不重复扣
+            if hasCheckIn(courseID: courseID, babyID: who, on: date) {
                 return .duplicate
             }
             let entry = LedgerEntry(courseID: courseID, date: date, delta: -n,
@@ -764,16 +759,14 @@ final class Store: ObservableObject {
         }
 
         var entryRows: [[String]] = [["流水ID", "课程ID", "课程", "日期", "类型",
-                                      "课时", "单价", "备注", "课后小结", "归属宝贝ID",
-                                      "排课ID"]]
+                                      "课时", "单价", "备注", "课后小结", "归属宝贝ID"]]
         for e in ledger.filter({ ids.contains($0.courseID) }).sorted(by: { $0.date < $1.date }) {
             entryRows.append([e.id.uuidString, e.courseID.uuidString,
                               course(e.courseID)?.name ?? "",
                               KBDate.mdhm.string(from: e.date), e.kind.label,
                               "\(e.delta)",
                               String(format: "%g", e.unitPrice ?? course(e.courseID)?.pricePerLesson ?? 0),
-                              e.note, e.summary ?? "", e.babyID?.uuidString ?? "",
-                              e.templateID?.uuidString ?? ""])
+                              e.note, e.summary ?? "", e.babyID?.uuidString ?? ""])
         }
 
         let name = cs.count == 1 ? cs[0].name : "全部课程"
@@ -937,9 +930,6 @@ final class Store: ObservableObject {
                 babyID: UUID(uuidString: r["归属宝贝ID"] ?? "")))
         }
 
-        // 流水里的「排课ID」只在对应排课确实导入成功时保留，否则清掉，
-        // 免得留下悬空引用（判重时会永远匹配不上，等于退化回课程级）
-        let templateIDs = Set(newTemplates.map(\.id))
         let kinds: [String: RecordKind] = Dictionary(uniqueKeysWithValues:
             RecordKind.allCases.map { ($0.label, $0) })
         var newLedger: [LedgerEntry] = []
@@ -953,9 +943,6 @@ final class Store: ObservableObject {
                 continue
             }
             let sum = (r["课后小结"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let tid = UUID(uuidString: r["排课ID"] ?? "").flatMap {
-                templateIDs.contains($0) ? $0 : nil
-            }
             newLedger.append(LedgerEntry(
                 id: UUID(uuidString: r["流水ID"] ?? "") ?? UUID(),
                 courseID: cid, date: date,
@@ -964,8 +951,7 @@ final class Store: ObservableObject {
                 note: r["备注"] ?? "",
                 summary: sum.isEmpty ? nil : sum,
                 unitPrice: Double(r["单价"] ?? ""),
-                babyID: UUID(uuidString: r["归属宝贝ID"] ?? ""),
-                templateID: tid))
+                babyID: UUID(uuidString: r["归属宝贝ID"] ?? "")))
         }
 
         guard !newCourses.isEmpty || !newBabies.isEmpty else {

@@ -120,13 +120,13 @@ final class DataTests: XCTestCase {
         XCTAssertEqual(preview.templateCount, 1)
         XCTAssertEqual(preview.ledgerCount, 1)
         XCTAssertTrue(preview.skipped.isEmpty, "不该有被跳过的行")
-        // 打卡记录应带上排课模板 ID，否则「同课一天两节」又会退化成课程级判重
-        XCTAssertEqual(preview.snapshot.ledger.first?.templateID, s.templates[0].id)
     }
 
-    // MARK: - 同课一天两节
+    // MARK: - 同日重复打卡
 
-    func testTwoLessonsOfSameCourseSameDayBothCheckIn() {
+    /// 一天不会排两节同门课，所以判重键就是「课程 + 宝宝 + 同一天」。
+    /// 这也顺带挡住「不小心重复建了一条排课、结果同一节课被扣两次课时」。
+    func testSameCourseSameDayBlockedEvenWithTwoTemplates() {
         let s = makeStore()
         let b = addBaby(s)
         let c = addCourse(s, baby: b, total: 10)
@@ -135,17 +135,14 @@ final class DataTests: XCTestCase {
         s.templates = [morning, afternoon]
 
         XCTAssertEqual(s.checkIn(morning, on: Date()), .ok)
-        // 关键：同一门课的一天第二节课必须能打卡（旧实现这里返回 .duplicate）
-        XCTAssertEqual(s.checkIn(afternoon, on: Date()), .ok)
-        XCTAssertEqual(s.consumed(c), 2)
-        XCTAssertEqual(s.remaining(s.course(c)!), 8)
-
-        // 但同一节课重复打还是要拦住
-        XCTAssertEqual(s.checkIn(morning, on: Date()), .duplicate)
-        XCTAssertEqual(s.ledger.count, 2)
+        // 同门课同一天的第二条排课不能重复扣课时
+        XCTAssertEqual(s.checkIn(afternoon, on: Date()), .duplicate)
+        XCTAssertEqual(s.consumed(c), 1)
+        XCTAssertEqual(s.remaining(s.course(c)!), 9)
+        XCTAssertEqual(s.ledger.count, 1)
     }
 
-    /// 手动记账没有模板，仍按「课程 + 宝宝 + 同一天」判重（保持原有的防重复保护）
+    /// 手动记账与排课打卡共用同一套判重规则
     func testManualConsumeStillDeduplicated() {
         let s = makeStore()
         let b = addBaby(s)
@@ -229,7 +226,7 @@ final class DataTests: XCTestCase {
 
     // MARK: - 旧快照向后兼容
 
-    /// 老版本的 JSON 没有 templateID / summary / moves 等后加字段，
+    /// 老版本的 JSON 没有 summary / unitPrice / moves / slots 等后加字段，
     /// 手写 `init(from:)` 的意义就在这里，必须有测试守着。
     func testLegacySnapshotStillDecodes() throws {
         let json = """
@@ -283,7 +280,6 @@ final class DataTests: XCTestCase {
         XCTAssertEqual(s.templates.first?.remindMinutes, 30, "缺 remindMinutes 用默认值")
         XCTAssertTrue(s.templates.first?.slots.isEmpty ?? false)
         XCTAssertNil(s.ledger.first?.summary)
-        XCTAssertNil(s.ledger.first?.templateID)
         XCTAssertTrue(s.moves.isEmpty, "缺 moves 应降级为空数组")
         XCTAssertEqual(s.consumed(s.courses[0].id), 1)
     }
