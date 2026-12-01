@@ -182,10 +182,7 @@ struct ScheduleView: View {
 
     private var weekTitle: String {
         let end = cal.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "M月d日"
-        return "\(f.string(from: weekStart)) - \(f.string(from: end))"
+        return "\(KBDate.monthDay.string(from: weekStart)) - \(KBDate.monthDay.string(from: end))"
     }
 
     private func weekSection(_ d: Date) -> some View {
@@ -193,13 +190,10 @@ struct ScheduleView: View {
         let movedOut = store.movedOut(on: d, babyID: store.scope)
         let isToday = KBDate.isSameDay(d, Date())
         let wd = cal.component(.weekday, from: d)
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "zh_CN")
-        df.dateFormat = "M/d"
         return Card(padding: 14) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Text("\(KBDate.weekdayName(wd)) \(df.string(from: d))")
+                    Text("\(KBDate.weekdayName(wd)) \(KBDate.monthSlashDay.string(from: d))")
                         .font(.system(.subheadline, weight: .semibold))
                         .foregroundStyle(isToday ? KB.accent : KB.text)
                     if isToday {
@@ -274,10 +268,7 @@ struct ScheduleView: View {
     }
 
     private var monthTitle: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "yyyy年M月"
-        return f.string(from: month)
+        KBDate.yearMonth.string(from: month)
     }
 
     /// 月视图下选中那天的排课
@@ -941,7 +932,7 @@ struct CheckInSheet: View {
                     t.deduct = deduct
                     switch store.checkIn(t, on: date) {
                     case .ok:
-                        store.updateLastEntry(note: note, summary: summary)
+                        store.updateEntry(store.lastEntryID, note: note, summary: summary)
                         dismiss()
                     case .duplicate: alert = .duplicate
                     case .expired: alert = .expired
@@ -965,8 +956,8 @@ struct CheckInSheet: View {
             .alert(item: $alert) { kind in
                 switch kind {
                 case .duplicate:
-                    return Alert(title: Text("今天已经打过卡"),
-                                 message: Text("这门课今天已有打卡记录。如需调整，请到课时流水里撤销或改备注。"),
+                    return Alert(title: Text("这节课今天已经打过卡"),
+                                 message: Text("同一节课在同一天只能打一次。如需调整，请到课时流水里撤销或改备注。"),
                                  dismissButton: .default(Text("好")) { dismiss() })
                 case .expired:
                     return Alert(title: Text("课程已过期"),

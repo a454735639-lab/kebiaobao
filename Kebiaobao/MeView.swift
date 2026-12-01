@@ -42,8 +42,12 @@ struct MeView: View {
             }
         default:
             KBReminder.requestAuth {
-                KBReminder.sync(templates: store.templates, courses: store.courses)
-                refreshNotifyStatus()
+                KBReminder.sync(templates: store.templates, courses: store.courses) { ok, dropped in
+                    refreshNotifyStatus()
+                    if dropped > 0 {
+                        toast = "已开启 \(ok) 条提醒，另有 \(dropped) 条超出系统上限（\(KBReminder.maxPending) 条）未生效"
+                    }
+                }
             }
         }
     }
@@ -116,6 +120,7 @@ struct MeView: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         if store.loadFailed { loadFailedBanner }
+                        if Holiday.isOutdated() { holidayBanner }
                         profileCard
                         statCard
                         group("数据管理") {
@@ -234,6 +239,24 @@ struct MeView: View {
                     Text("没有可用备份，请通过「导入 Excel」重建数据。")
                         .font(.system(.caption)).foregroundStyle(KB.dim)
                 }
+            }
+        }
+    }
+
+    /// 节假日数据过期的提示条。
+    /// 数据未覆盖的年份会退化成 `fallbackInfo`：只有单日节日，没有国务院的调休补班，
+    /// 于是「周末补班照常上课」和「连休多天」都会被算错。App 不联网，只能提示升级。
+    private var holidayBanner: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("节假日数据已过期", systemImage: "calendar.badge.exclamationmark")
+                    .font(.system(.subheadline, weight: .semibold))
+                    .foregroundStyle(KB.warn)
+                Text("内置的法定节假日／调休数据只更新到 \(Holiday.latestCoveredYear.map { String($0) } ?? "—") 年。"
+                     + "此后的调休补班日不会被识别，课表和日历可能把假期排成上课。请升级到新版本。")
+                    .font(.system(.caption))
+                    .foregroundStyle(KB.dim)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

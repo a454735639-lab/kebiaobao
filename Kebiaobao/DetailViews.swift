@@ -568,7 +568,8 @@ struct LedgerListView: View {
                     Spacer()
                 } else {
                     ScrollView {
-                        VStack(spacing: 8) {
+                        // LazyVStack：流水可能上千条，VStack 会一次性全建出来
+                        LazyVStack(spacing: 8) {
                             ForEach(items) { e in
                                 LedgerRow(entry: e)
                             }
@@ -609,12 +610,13 @@ struct AnalyticsView: View {
 
     private var period: Date? { monthOnly ? Date() : nil }
 
+    /// 顶部两个数字必须跟着「全部 / 本月」走，否则切了开关看不出任何变化
     private var totalSpent: Double {
-        list.reduce(0) { $0 + store.spent($1.id) }
+        list.reduce(0) { $0 + store.spent($1.id, in: period) }
     }
 
     private var totalLessons: Int {
-        list.reduce(0) { $0 + store.consumed($1.id) }
+        list.reduce(0) { $0 + store.consumed($1.id, in: period) }
     }
 
     private var totalRemainValue: Double {
@@ -670,11 +672,12 @@ struct AnalyticsView: View {
                 VStack(spacing: 14) {
                     Card {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("累计支出").font(.system(.caption)).foregroundStyle(KB.dim)
+                            Text(monthOnly ? "本月支出" : "累计支出")
+                                .font(.system(.caption)).foregroundStyle(KB.dim)
                             Text("¥\(String(format: "%.2f", totalSpent))")
                                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                                 .foregroundStyle(KB.text)
-                            Text("已上课时：\(totalLessons) 节")
+                            Text("\(monthOnly ? "本月已上" : "已上")课时：\(totalLessons) 节")
                                 .font(.system(.caption)).foregroundStyle(KB.dim)
                         }
                     }
@@ -812,10 +815,7 @@ struct AnalyticsView: View {
     }
 
     private var monthLabel: String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
-        f.dateFormat = "MM月"
-        return f.string(from: Date())
+        KBDate.monthOnly.string(from: Date())
     }
 
     private func pct(_ v: Int) -> String {

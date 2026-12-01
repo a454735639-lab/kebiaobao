@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
 	<string>课时宝</string>
 	<key>CFBundleExecutable</key>
@@ -44,8 +44,6 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSUserNotificationsUsageDescription</key>
-	<string>用于上课前的排课提醒</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>把孩子的排课写入系统日历，方便在日历 App 里查看</string>
 	<key>NSCalendarsUsageDescription</key>

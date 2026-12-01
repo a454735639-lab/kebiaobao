@@ -5,10 +5,19 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# 默认 GITHUB_TOKEN 权限给得很宽，这个 workflow 只需要读代码
+permissions:
+  contents: read
+
+# 连推多个 commit 时取消上一轮，省 runner 时间
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v4
@@ -19,16 +28,27 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - name: Cache Homebrew
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/Homebrew
+          key: brew-${{ runner.os }}-xcodegen
+
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          brew install xcodegen
+          xcodegen --version
 
       - name: Generate Xcode project
         run: |
           xcodegen generate
-          # 兜底：强制旧格式，避免 runner 的 Xcode 版本低于生成器
           PBX=Kebiaobao.xcodeproj/project.pbxproj
-          grep -m1 objectVersion "$PBX" || true
-          sed -i '' -E 's/objectVersion = [0-9]+;/objectVersion = 56;/' "$PBX"
+          OBJ=$(grep -m1 objectVersion "$PBX" | grep -oE '[0-9]+' || true)
+          echo "objectVersion=$OBJ"
+          # 以前这里用 sed 强行把 objectVersion 改回 56，其实是把
+          # 「XcodeGen 版本与 runner 的 Xcode 不匹配」这个真问题藏起来了。
+          # project.yml 里已经写了 objectVersion: 56，对不上就直接失败，好排查。
+          [ "$OBJ" = "56" ] || { echo "::error::objectVersion 期望 56，实际 '$OBJ'，检查 project.yml 与 xcodegen 版本"; exit 1; }
           grep -m1 objectVersion "$PBX"
 
       - name: Run unit tests
@@ -77,6 +97,7 @@ jobs:
           cp -R "$APP" Payload/
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/Kebiaobao.app/Info.plist
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Payload/Kebiaobao.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Payload/Kebiaobao.app/Info.plist
           zip -qry Kebiaobao-unsigned.ipa Payload
           ls -lh Kebiaobao-unsigned.ipa
           shasum -a 256 Kebiaobao-unsigned.ipa

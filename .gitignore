@@ -13,3 +13,5 @@ Kebiaobao.xcodeproj/
 *.ipa
 Payload/
 build.log
+testbuild/
+test.log

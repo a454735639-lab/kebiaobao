@@ -62,6 +62,11 @@ func zip(_ files: [(String, Data)]) -> Data {
     var central = Data()
     var offsets: [Int] = []
 
+    // DOS 日期为 0 是非法值（1980-00-00），部分解压工具会报「时间戳异常」。
+    // 统一写 1980-01-01：((0) << 9) | (1 << 5) | 1 = 0x0021；时间 00:00:00 = 0。
+    let dosDate = 0x0021
+    let dosTime = 0
+
     func le16(_ v: Int) -> Data { Data([UInt8(v & 0xFF), UInt8((v >> 8) & 0xFF)]) }
     func le32(_ v: Int) -> Data {
         Data([UInt8(v & 0xFF), UInt8((v >> 8) & 0xFF), UInt8((v >> 16) & 0xFF), UInt8((v >> 24) & 0xFF)])
@@ -79,8 +84,8 @@ func zip(_ files: [(String, Data)]) -> Data {
         out.append(le16(20))                 // version needed
         out.append(le16(0x0800))             // flags: UTF-8 名字
         out.append(le16(method))
-        out.append(le16(0))                  // mod time
-        out.append(le16(0))                  // mod date
+        out.append(le16(dosTime))
+        out.append(le16(dosDate))
         out.append(le32(Int(crc)))
         out.append(le32(payload.count))
         out.append(le32(content.count))
@@ -94,7 +99,7 @@ func zip(_ files: [(String, Data)]) -> Data {
         central.append(le16(20))             // version needed
         central.append(le16(0x0800))
         central.append(le16(method))
-        central.append(le16(0)); central.append(le16(0))
+        central.append(le16(dosTime)); central.append(le16(dosDate))
         central.append(le32(Int(crc)))
         central.append(le32(payload.count))
         central.append(le32(content.count))

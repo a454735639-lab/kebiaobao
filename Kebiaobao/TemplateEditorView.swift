@@ -216,6 +216,14 @@ struct TemplateEditorView: View {
                 }
             }
             .onAppear(perform: load)
+            // 用户第一次把「提前提醒」调成非零时才索取通知权限。
+            // 首启就弹系统框的拒绝率很高，而 iOS 只给一次机会。
+            .onChange(of: remind) { _, newValue in
+                guard newValue > 0 else { return }
+                KBReminder.requestAuth {
+                    KBReminder.sync(templates: store.templates, courses: store.courses)
+                }
+            }
         }
     }
 

@@ -120,7 +120,8 @@ struct RecordsView: View {
                         if tab == .checkIn {
                             groupedList
                         } else {
-                            VStack(spacing: 8) {
+                            // LazyVStack：流水是全量 filter 出来的，VStack 会一次性把所有行都建出来
+                            LazyVStack(spacing: 8) {
                                 ForEach(items) { e in
                                     LedgerRow(entry: e)
                                 }
@@ -140,7 +141,7 @@ struct RecordsView: View {
     private var groupedList: some View {
         let groups = Dictionary(grouping: items) { KBDate.ymd.string(from: $0.date) }
         let keys = groups.keys.sorted(by: >)
-        return VStack(spacing: 12) {
+        return LazyVStack(spacing: 12) {
             ForEach(keys, id: \.self) { k in
                 let dayItems = groups[k] ?? []
                 Card(padding: 0) {

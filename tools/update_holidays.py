@@ -2,16 +2,20 @@
 """刷新内置节假日数据。
 
 数据源：timor.tech 的公开 API（整理自国务院办公厅每年发布的节假日安排通知）。
-用法：python3 tools/update_holidays.py [年份...]   默认刷 2025 2026 2027
+用法：python3 tools/update_holidays.py [年份...]
+      不传年份时默认刷「今年 + 明年」——避免像原来那样把年份写死，
+      过几年就悄悄只覆盖到旧年份、调休全部算错。
 
 注意：国务院一般在**前一年 11 月左右**公布次年安排。查不到就是还没发布，
 不是脚本坏了 —— 输出里会显示该年 0 条。
 """
+import datetime
 import json
 import sys
 import urllib.request
 
-YEARS = [int(a) for a in sys.argv[1:]] or [2025, 2026, 2027]
+_this_year = datetime.date.today().year
+YEARS = [int(a) for a in sys.argv[1:]] or [_this_year, _this_year + 1]
 OUT = "Kebiaobao/Resources/holidays.json"
 
 
@@ -53,6 +57,10 @@ def main() -> None:
         json.dump(table, f, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     years = sorted({k[:4] for k in table})
     print(f"写入 {OUT}：{len(table)} 条，覆盖 {','.join(years)}")
+    need = str(_this_year + 1)
+    if need not in years:
+        print(f"注意：仍缺 {need} 年的数据（国务院未公布或接口未更新）。"
+              f"App 在数据过期后会在「我的」页顶部提示用户。")
 
 
 if __name__ == "__main__":

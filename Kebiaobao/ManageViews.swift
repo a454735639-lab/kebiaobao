@@ -192,6 +192,9 @@ struct BabyManageView: View {
         return Card {
             HStack(spacing: 12) {
                 Button {
+                    // 只改 currentBabyID 而 allBabies 仍为 true 的话，界面还是「全部宝贝」，
+                    // 点了看不出任何反应
+                    store.allBabies = false
                     store.currentBabyID = b.id
                     store.save()
                 } label: {

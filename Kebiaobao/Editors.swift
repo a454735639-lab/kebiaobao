@@ -115,6 +115,14 @@ struct CourseEditorView: View {
         store.courses.filter { $0.isPool && !$0.archived && $0.id != course?.id }
     }
 
+    /// 挂年卡的课：总课时 / 单价 / 有效期都由年卡决定，改这几个输入框不会生效
+    /// （余额一律看池子）。置灰 + 说明，避免用户以为改了有效果。
+    private var poolBound: Bool { course != nil && !isPool && !noPool && poolID != nil }
+
+    private var poolName: String {
+        poolID.flatMap { store.course($0)?.name } ?? "年卡"
+    }
+
     /// 颜色选择行：10 个色点 + 说明
     /// 单选行（年卡选择用）
     private func pickRow(title: String, on: Bool) -> some View {
@@ -209,8 +217,18 @@ struct CourseEditorView: View {
                                     Divider()
                                 }
                                 FieldRow(label: "总课时*", text: $total, placeholder: "12", keyboard: .numberPad)
+                                    .disabled(poolBound)
                                 Divider()
                                 FieldRow(label: "单价（元/节）*", text: $price, placeholder: "90", keyboard: .decimalPad)
+                                    .disabled(poolBound)
+                                if poolBound {
+                                    Text("课时从「\(poolName)」扣，总课时／单价／有效期都以年卡为准，这里改了不生效。")
+                                        .font(.system(.caption2))
+                                        .foregroundStyle(KB.dim)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.bottom, 8)
+                                }
                                 Divider()
                                 if course == nil || !isPool {
                                     Toggle("这是一张年卡（课时池）", isOn: $isPool)
@@ -225,6 +243,7 @@ struct CourseEditorView: View {
                                 DatePicker("有效期至*", selection: $expiry, displayedComponents: .date)
                                     .font(.system(.subheadline))
                                     .padding(.vertical, 8)
+                                    .disabled(poolBound)
                                 Divider()
                                 colorRow
                             }

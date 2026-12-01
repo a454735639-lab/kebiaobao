@@ -347,7 +347,9 @@ struct HomeView: View {
     // MARK: - 今日课程
 
     private var todayLessonsCard: some View {
-        let today = KBDate.day(Date())
+        // 用 now（30 秒 ticker）而不是 Date()，跟顶部「今天 N 节课」同源，
+        // 否则跨零点时同屏两个「今天」会对不上
+        let today = KBDate.day(now)
         let items = store.planned(on: today, babyID: store.scope)
         let lunar = Lunar.date(today)
         let term = Lunar.term(today)
