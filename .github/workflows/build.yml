@@ -43,13 +43,17 @@ jobs:
         run: |
           xcodegen generate
           PBX=Kebiaobao.xcodeproj/project.pbxproj
-          OBJ=$(grep -m1 objectVersion "$PBX" | grep -oE '[0-9]+' || true)
-          echo "objectVersion=$OBJ"
-          # 以前这里用 sed 强行把 objectVersion 改回 56，其实是把
-          # 「XcodeGen 版本与 runner 的 Xcode 不匹配」这个真问题藏起来了。
-          # project.yml 里已经写了 objectVersion: 56，对不上就直接失败，好排查。
-          [ "$OBJ" = "56" ] || { echo "::error::objectVersion 期望 56，实际 '$OBJ'，检查 project.yml 与 xcodegen 版本"; exit 1; }
-          grep -m1 objectVersion "$PBX"
+
+          # xcodegen 2.48 并不会采用 project.yml 里的 objectVersion: 56（实测仍生成 77），
+          # 而 77 需要 Xcode 16+ 才打得开。这里显式降回 56 —— 这一步是必需的，不是兜底。
+          BEFORE=$(grep -m1 objectVersion "$PBX" | grep -oE '[0-9]+' || true)
+          echo "xcodegen 生成: objectVersion=$BEFORE"
+          sed -i '' -E 's/objectVersion = [0-9]+;/objectVersion = 56;/' "$PBX"
+
+          # 断言降级确实生效，避免以后 xcodegen 换版本、sed 静默失效而没人发现
+          AFTER=$(grep -m1 objectVersion "$PBX" | grep -oE '[0-9]+' || true)
+          echo "降级之后: objectVersion=$AFTER"
+          [ "$AFTER" = "56" ] || { echo "::error::objectVersion 降级失败（$AFTER），检查 project.pbxproj 格式"; exit 1; }
 
       - name: Run unit tests
         run: |

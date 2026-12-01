@@ -5,7 +5,10 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
   groupSortPosition: top
-  # runner 为 Xcode 15.4，必须写旧格式（77 = Xcode 16，打不开）
+  # 目标格式：objectVersion 56（Xcode 15 可打开；77 需要 Xcode 16+）。
+  # 注意：xcodegen 2.48 并不会采用下面这个值（实测仍输出 77），
+  # 因此 CI 在 generate 之后会用 sed 强制改回 56 并断言。这里保留是为了
+  # 万一将来某个 xcodegen 版本开始支持它，就不用再改 workflow。
   objectVersion: 56
   xcodeVersion: "15.0"
 
