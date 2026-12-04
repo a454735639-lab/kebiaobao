@@ -230,10 +230,16 @@ struct HomeView: View {
                         .font(.system(.caption)).foregroundStyle(KB.dim)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 10)
+                        .id(sel) // 换日期时淡入
                 } else {
-                    ForEach(items) { p in
-                        compactRow(p)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(items) { p in
+                            compactRow(p)
+                        }
                     }
+                    .id(sel) // 换日期时淡入
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                    .animation(.easeOut(duration: 0.2), value: sel)
                 }
             }
         }
@@ -447,6 +453,7 @@ struct HomeView: View {
                     Spacer()
                     Text("剩余 \(left) 节")
                         .font(.system(.caption, weight: .medium))
+                        .monospacedDigit()
                         .foregroundStyle(left <= 3 ? KB.warn : KB.dim)
                 }
                 HStack(spacing: 10) {
@@ -507,6 +514,7 @@ struct HomeView: View {
                     Spacer()
                     Text(left <= 0 ? "已完成" : "剩余 \(left) 节")
                         .font(.system(.caption, weight: .semibold))
+                        .monospacedDigit()
                         .foregroundStyle(left <= 0 ? col : (left <= 3 ? KB.warn : KB.text))
                 }
             }

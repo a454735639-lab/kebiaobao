@@ -34,6 +34,25 @@ enum KB {
     }
 }
 
+// MARK: - 金额格式化
+
+extension KB {
+    /// 打卡/调课成功的反馈：轻触感 + 短暂延迟，让 sheet 收起前有一拍确认
+    static func successFeedback() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    /// 单价：整元不带小数，非整元保留 2 位。避免 %g 在大额时渲染成科学计数。
+    static func price(_ v: Double) -> String {
+        v == v.rounded() ? String(format: "%.0f", v) : String(format: "%.2f", v)
+    }
+
+    /// 金额：固定 2 位小数
+    static func money(_ v: Double) -> String {
+        String(format: "%.2f", v)
+    }
+}
+
 extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,

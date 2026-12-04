@@ -98,9 +98,11 @@ struct CourseDetailView: View {
                               tint: col)
                 Text("已上 \(used) / \(total) 节")
                     .font(.system(.caption))
+                    .monospacedDigit()
                     .foregroundStyle(KB.dim)
-                Text(left <= 3 ? "只剩 \(left) 节，该续费了" : "剩余价值 ¥\(String(format: "%.2f", store.remainingValue(current.id)))")
+                Text(left <= 3 ? "只剩 \(left) 节，该续费了" : "剩余价值 ¥\(KB.money(store.remainingValue(current.id)))")
                     .font(.system(.caption, weight: left <= 3 ? .semibold : .regular))
+                    .monospacedDigit()
                     .foregroundStyle(left <= 3 ? KB.warn : KB.dim)
                 if shared {
                     Text("本课已上 \(store.consumed(current.id)) 节 · 池内 \(store.courses.filter { $0.poolID == pool.id && !$0.archived }.count) 门课共用")
@@ -181,13 +183,13 @@ struct CourseDetailView: View {
             VStack(spacing: 0) {
                 row("类别标签", current.tag.isEmpty ? "—" : current.tag)
                 Divider()
-                row("单价", "¥\(String(format: "%g", current.pricePerLesson))/节")
+                row("单价", "¥\(KB.price(current.pricePerLesson))/节")
                 Divider()
                 row("购买时间", KBDate.ymd.string(from: current.boughtAt))
                 Divider()
                 row("有效期至", KBDate.ymd.string(from: current.expiry))
                 Divider()
-                row("总费用", "¥\(String(format: "%.2f", current.totalFee))")
+                row("总费用", "¥\(KB.money(current.totalFee))")
             }
             .padding(.horizontal, 16)
         }
@@ -301,7 +303,7 @@ struct RenewSheet: View {
                             FieldRow(label: "新增课时", text: $lessons, placeholder: "24", keyboard: .numberPad)
                             Divider()
                             FieldRow(label: "本次单价", text: $price,
-                                     placeholder: "留空沿用 ¥\(String(format: "%g", course.pricePerLesson))",
+                                     placeholder: "留空沿用 ¥\(KB.price(course.pricePerLesson))",
                                      keyboard: .decimalPad)
                             Divider()
                             FieldRow(label: "备注", text: $note, placeholder: "续费")
@@ -312,7 +314,7 @@ struct RenewSheet: View {
                     let p = Double(price) ?? course.pricePerLesson
                     HStack {
                         Text("本次支付：").font(.system(.subheadline)).foregroundStyle(KB.dim)
-                        Text("¥\(String(format: "%.2f", Double(n) * p))")
+                        Text("¥\(KB.money(Double(n) * p))")
                             .font(.system(.body, weight: .bold)).foregroundStyle(KB.accent)
                         Spacer()
                     }
@@ -674,7 +676,7 @@ struct AnalyticsView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(monthOnly ? "本月支出" : "累计支出")
                                 .font(.system(.caption)).foregroundStyle(KB.dim)
-                            Text("¥\(String(format: "%.2f", totalSpent))")
+                            Text("¥\(KB.money(totalSpent))")
                                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
                                 .foregroundStyle(KB.text)
                             Text("\(monthOnly ? "本月已上" : "已上")课时：\(totalLessons) 节")
@@ -761,10 +763,10 @@ struct AnalyticsView: View {
                                         KBProgress(value: pUsed, total: pTotal,
                                                    color: Color.course(c.color))
                                         HStack {
-                                            Text("已花费：¥\(String(format: "%.2f", sp))")
+                                            Text("已花费：¥\(KB.money(sp))")
                                                 .font(.system(.caption)).foregroundStyle(KB.dim)
                                             Spacer()
-                                            Text("剩余价值：¥\(String(format: "%.2f", store.remainingValue(c.id)))")
+                                            Text("剩余价值：¥\(KB.money(store.remainingValue(c.id)))")
                                                 .font(.system(.caption)).foregroundStyle(KB.dim)
                                         }
                                     }
@@ -787,7 +789,7 @@ struct AnalyticsView: View {
                                 VStack(spacing: 0) {
                                     InfoRow(label: c.name, value: "剩余 \(store.remaining(c)) 节")
                                     Divider().padding(.vertical, 6)
-                                    InfoRow(label: "单价", value: "¥\(String(format: "%g", c.pricePerLesson))")
+                                    InfoRow(label: "单价", value: "¥\(KB.price(c.pricePerLesson))")
                                     Divider().padding(.vertical, 6)
                                     InfoRow(label: "有效期至", value: KBDate.ymd.string(from: c.expiry),
                                             valueColor: c.expiry < Date() ? KB.danger : KB.text)
@@ -801,7 +803,7 @@ struct AnalyticsView: View {
 
                     Card {
                         InfoRow(label: "剩余课时总价值",
-                                value: "¥\(String(format: "%.2f", totalRemainValue))",
+                                value: "¥\(KB.money(totalRemainValue))",
                                 valueColor: KB.accent)
                     }
 

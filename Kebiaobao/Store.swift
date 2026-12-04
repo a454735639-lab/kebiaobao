@@ -737,7 +737,7 @@ final class Store: ObservableObject {
                                c.babyIDs.compactMap { baby($0)?.name }.joined(separator: "、"),
                                c.name, c.tag,
                                "\(c.total)", "\(used)", "\(max(0, c.total - used))",
-                               String(format: "%g", c.pricePerLesson),
+                               KB.price(c.pricePerLesson),
                                String(format: "%.2f", c.totalFee),
                                KBDate.ymd.string(from: c.boughtAt),
                                KBDate.ymd.string(from: c.expiry),
@@ -765,7 +765,7 @@ final class Store: ObservableObject {
                               course(e.courseID)?.name ?? "",
                               KBDate.mdhm.string(from: e.date), e.kind.label,
                               "\(e.delta)",
-                              String(format: "%g", e.unitPrice ?? course(e.courseID)?.pricePerLesson ?? 0),
+                              KB.price(e.unitPrice ?? course(e.courseID)?.pricePerLesson ?? 0),
                               e.note, e.summary ?? "", e.babyID?.uuidString ?? ""])
         }
 

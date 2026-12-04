@@ -332,7 +332,7 @@ struct CourseEditorView: View {
 
                         HStack {
                             Text("总费用：").font(.system(.subheadline)).foregroundStyle(KB.dim)
-                            Text("¥\(String(format: "%.2f", totalFee))")
+                            Text("¥\(KB.money(totalFee))")
                                 .font(.system(.body, weight: .bold)).foregroundStyle(KB.accent)
                             Spacer()
                         }
@@ -368,7 +368,7 @@ struct CourseEditorView: View {
                 if let c = course {
                     name = c.name; tag = c.tag
                     total = "\(c.total)"
-                    price = String(format: "%g", c.pricePerLesson)
+                    price = KB.price(c.pricePerLesson)
                     expiry = c.expiry
                     purchased = c.boughtAt
                     babyIDs = Set(c.babyIDs)

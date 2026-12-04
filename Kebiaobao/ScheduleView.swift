@@ -712,6 +712,27 @@ struct ManualEntryEditorView: View {
                                  dismissButton: .default(Text("好")))
                 }
             }
+            // 打卡成功的全屏勾选反馈：盖住内容一拍，避免瞬间消失看不出成功
+            .overlay {
+                if showSuccess {
+                    ZStack {
+                        KB.bg.opacity(0.85).ignoresSafeArea()
+                        VStack(spacing: 10) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 56))
+                                .foregroundStyle(col)
+                                .scaleEffect(showSuccess ? 1 : 0.4)
+                            Text("已打卡 \(deduct) 课时")
+                                .font(.system(.subheadline, weight: .semibold))
+                                .foregroundStyle(KB.text)
+                        }
+                        .padding(24)
+                        .background(KB.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                    }
+                    .transition(.opacity)
+                }
+            }
             .sheet(isPresented: $showPicker) { coursePicker }
         }
     }
@@ -761,7 +782,7 @@ struct ManualEntryEditorView: View {
                         Button {
                             courseID = c.id
                             if op == .charge {
-                                price = String(format: "%.2f", c.pricePerLesson)
+                                price = KB.money(c.pricePerLesson)
                             }
                             showPicker = false
                         } label: {
@@ -833,6 +854,8 @@ struct CheckInSheet: View {
     @State private var note = "正常上课"
     @State private var summary = ""
     @State private var alert: AlertKind?
+    /// 打卡成功：先给一拍勾选反馈，再收起 sheet
+    @State private var showSuccess = false
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case note, summary }
@@ -933,7 +956,14 @@ struct CheckInSheet: View {
                     switch store.checkIn(t, on: date) {
                     case .ok:
                         store.updateEntry(store.lastEntryID, note: note, summary: summary)
-                        dismiss()
+                        // 成功反馈：触感 + 勾选放大动画 + 延迟收起（替代瞬间消失）
+                        KB.successFeedback()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                            showSuccess = true
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                            dismiss()
+                        }
                     case .duplicate: alert = .duplicate
                     case .expired: alert = .expired
                     }
