@@ -712,27 +712,6 @@ struct ManualEntryEditorView: View {
                                  dismissButton: .default(Text("好")))
                 }
             }
-            // 打卡成功的全屏勾选反馈：盖住内容一拍，避免瞬间消失看不出成功
-            .overlay {
-                if showSuccess {
-                    ZStack {
-                        KB.bg.opacity(0.85).ignoresSafeArea()
-                        VStack(spacing: 10) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 56))
-                                .foregroundStyle(col)
-                                .scaleEffect(showSuccess ? 1 : 0.4)
-                            Text("已打卡 \(deduct) 课时")
-                                .font(.system(.subheadline, weight: .semibold))
-                                .foregroundStyle(KB.text)
-                        }
-                        .padding(24)
-                        .background(KB.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
-                    }
-                    .transition(.opacity)
-                }
-            }
             .sheet(isPresented: $showPicker) { coursePicker }
         }
     }
@@ -993,6 +972,27 @@ struct CheckInSheet: View {
                     return Alert(title: Text("课程已过期"),
                                  message: Text("这门课的有效期已过，不能再打卡。要续期请到课程编辑里改「有效期至」。"),
                                  dismissButton: .default(Text("好")))
+                }
+            }
+            // 打卡成功的全屏勾选反馈：盖住内容一拍，避免瞬间消失看不出成功
+            .overlay {
+                if showSuccess {
+                    ZStack {
+                        KB.bg.opacity(0.85).ignoresSafeArea()
+                        VStack(spacing: 10) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 56))
+                                .foregroundStyle(col)
+                                .scaleEffect(showSuccess ? 1 : 0.4)
+                            Text("已打卡 \(deduct) 课时")
+                                .font(.system(.subheadline, weight: .semibold))
+                                .foregroundStyle(KB.text)
+                        }
+                        .padding(24)
+                        .background(KB.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                    }
+                    .transition(.opacity)
                 }
             }
         }
