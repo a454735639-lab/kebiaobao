@@ -83,7 +83,7 @@ struct RecordsView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(.caption)).foregroundStyle(KB.dim)
                     TextField("搜备注／小结／课程", text: $query)
-                        .font(.system(.subheadline)).textFieldStyle(.plain)
+                        .font(.system(.callout)).textFieldStyle(.plain)
                         .autocorrectionDisabled()
                     if !query.isEmpty {
                         Button { query = "" } label: {

@@ -11,7 +11,7 @@ struct DaySlotRow: View {
                 Text(slot.dayName.replacingOccurrences(of: "周", with: ""))
                     .font(.system(.subheadline, weight: .semibold))
                     .foregroundStyle(KB.accent)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 44, height: 44)
                     .background(KB.accentSoft)
                     .clipShape(RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 2) {

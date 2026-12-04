@@ -57,7 +57,7 @@ struct ScheduleView: View {
                         Text(mode == .week ? "月" : "周")
                             .font(.system(.subheadline, weight: .semibold))
                             .foregroundStyle(KB.accent)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 44, height: 44)
                             .background(KB.accentSoft).clipShape(Circle())
                     }
                     .buttonStyle(.plain)
@@ -65,7 +65,7 @@ struct ScheduleView: View {
                         Image(systemName: "plus")
                             .font(.system(.callout, weight: .semibold))
                             .foregroundStyle(KB.onAccent)
-                            .frame(width: 34, height: 34)
+                            .frame(width: 44, height: 44)
                             .background(KB.accent).clipShape(Circle())
                     }
                 }
@@ -585,7 +585,7 @@ struct ManualEntryEditorView: View {
                                                     .font(.system(.subheadline, weight: .medium))
                                                     .foregroundStyle(on ? KB.onAccent : KB.text)
                                                     .frame(maxWidth: .infinity)
-                                                    .frame(height: 36)
+                                                    .frame(minHeight: 44)
                                                     .background(on ? KB.accent : KB.bg)
                                                     .clipShape(RoundedRectangle(cornerRadius: 9))
                                             }
@@ -629,7 +629,7 @@ struct ManualEntryEditorView: View {
                                         TextField("沿用原单价", text: $price)
                                             .keyboardType(.decimalPad)
                                             .focused($focus, equals: .price)
-                                            .font(.system(.subheadline))
+                                            .font(.system(.callout))
                                             .multilineTextAlignment(.trailing)
                                     }
                                     .frame(minWidth: 130)
@@ -641,7 +641,7 @@ struct ManualEntryEditorView: View {
                                 Text("备注").font(.system(.subheadline))
                                 Spacer()
                                 TextField(Store.manualDefaultNote(op), text: $note)
-                                    .font(.system(.subheadline))
+                                    .font(.system(.callout))
                                     .focused($focus, equals: .note)
                                     .submitLabel(.done)
                                     .onSubmit { focus = nil }
@@ -667,7 +667,7 @@ struct ManualEntryEditorView: View {
                         Image(systemName: "xmark")
                             .font(.system(.callout, weight: .semibold))
                             .foregroundStyle(KB.dim)
-                            .frame(width: 32, height: 32)
+                            .frame(width: 44, height: 44)
                     }
                     Spacer()
                     Text("手动记账").font(.system(.body, weight: .bold)).foregroundStyle(KB.text)
@@ -724,7 +724,7 @@ struct ManualEntryEditorView: View {
             Image(systemName: icon)
                 .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(KB.text)
-                .frame(width: 34, height: 34)
+                .frame(width: 44, height: 44)
                 .background(KB.accentSoft)
                 .clipShape(Circle())
         }
@@ -897,7 +897,7 @@ struct CheckInSheet: View {
                                         .foregroundStyle(KB.text)
                                         .frame(width: 96, alignment: .leading)
                                     TextField("正常上课", text: $note)
-                                        .font(.system(.subheadline))
+                                        .font(.system(.callout))
                                         .focused($focus, equals: .note)
                                         .submitLabel(.done)
                                         .onSubmit { focus = nil }
@@ -910,7 +910,7 @@ struct CheckInSheet: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 SectionHeader(icon: "text.bubble.fill", title: "课后小结")
                                 TextField("本节学了什么、表现如何", text: $summary, axis: .vertical)
-                                    .font(.system(.subheadline))
+                                    .font(.system(.callout))
                                     .focused($focus, equals: .summary)
                                     .lineLimit(3...6)
                                     .textFieldStyle(.plain)

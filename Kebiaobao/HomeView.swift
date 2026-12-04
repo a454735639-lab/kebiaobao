@@ -129,7 +129,7 @@ struct HomeView: View {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.system(.body, weight: .medium))
                     .foregroundStyle(KB.accent)
-                    .frame(width: 38, height: 38)
+                    .frame(width: 44, height: 44)
                     .background(KB.accentSoft)
                     .clipShape(Circle())
             }

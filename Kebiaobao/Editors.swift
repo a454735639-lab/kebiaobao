@@ -155,6 +155,9 @@ struct CourseEditorView: View {
                                 .overlay(
                                     Circle().stroke(KB.text, lineWidth: colorHex == hex ? 2 : 0)
                                 )
+                                // 视觉 28pt，点按区撑到 44pt（色块密集，手指够得着）
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Circle())
                             Image(systemName: "checkmark")
                                 .font(.system(.caption, weight: .bold))
                                 .foregroundStyle(KB.onAccent)

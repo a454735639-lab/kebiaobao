@@ -543,7 +543,7 @@ struct LedgerListView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(.caption)).foregroundStyle(KB.dim)
                     TextField("搜备注／小结／课程", text: $query)
-                        .font(.system(.subheadline))
+                        .font(.system(.callout))
                         .textFieldStyle(.plain)
                         .autocorrectionDisabled()
                     if !query.isEmpty {

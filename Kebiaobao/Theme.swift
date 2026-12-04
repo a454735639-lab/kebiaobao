@@ -206,7 +206,7 @@ struct FieldRow: View {
                 .foregroundStyle(KB.text)
                 .frame(width: 96, alignment: .leading)
             TextField(placeholder, text: $text)
-                .font(.system(.subheadline))
+                .font(.system(.callout))
                 .keyboardType(keyboard)
                 .multilineTextAlignment(.trailing)
         }

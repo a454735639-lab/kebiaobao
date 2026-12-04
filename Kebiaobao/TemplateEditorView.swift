@@ -91,7 +91,7 @@ struct TemplateEditorView: View {
                                                     .font(.system(.subheadline, weight: .medium))
                                                     .foregroundStyle(on ? KB.onAccent : KB.text)
                                                     .frame(maxWidth: .infinity)
-                                                    .frame(height: 36)
+                                                    .frame(minHeight: 44)
                                                     .background(on ? KB.accent : KB.bg)
                                                     .clipShape(RoundedRectangle(cornerRadius: 9))
                                             }

@@ -96,7 +96,7 @@ struct MoveLessonView: View {
                                     .foregroundStyle(KB.text)
                                 Spacer()
                                 TextField("如：老师临时有事", text: $note)
-                                    .font(.system(.subheadline))
+                                    .font(.system(.callout))
                                     .multilineTextAlignment(.trailing)
                                     .submitLabel(.done)
                                     .focused($focus)
