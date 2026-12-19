@@ -102,7 +102,7 @@ extension Color {
 // 3. 玻璃要透得出东西才有意义，所以根视图垫了一层柔光渐变（KBAmbient）。
 
 /// 一个可计算的 RGBA 色。渲染走 `.color`，对比度校验走 `.over()/.contrast()`。
-struct KBTint {
+struct KBTint: Equatable {
     let r: Double, g: Double, b: Double, a: Double
 
     var color: Color { Color(red: r, green: g, blue: b, opacity: a) }
