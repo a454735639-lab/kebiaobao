@@ -116,7 +116,7 @@ struct MeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         if store.loadFailed { loadFailedBanner }
@@ -429,7 +429,7 @@ struct MeView: View {
     private var importSheet: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 VStack(spacing: 14) {
                     Text("选择导出的 .xlsx 文件，导入后覆盖当前全部数据")
                         .font(.system(.caption)).foregroundStyle(KB.dim)
@@ -479,7 +479,7 @@ struct MeView: View {
     private func importConfirmSheet(_ p: Store.ImportPreview) -> some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 VStack(spacing: 14) {
                     Card {
                         VStack(alignment: .leading, spacing: 8) {

@@ -64,7 +64,7 @@ struct DaySlotEditorView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 VStack(spacing: 14) {
                     Card(padding: 0) {
                         VStack(spacing: 0) {

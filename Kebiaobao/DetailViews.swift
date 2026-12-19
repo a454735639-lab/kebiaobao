@@ -20,7 +20,7 @@ struct CourseDetailView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             ScrollView {
                 VStack(spacing: 14) {
                     progressCard
@@ -296,7 +296,7 @@ struct RenewSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 VStack(spacing: 14) {
                     Card(padding: 0) {
                         VStack(spacing: 0) {
@@ -455,7 +455,7 @@ struct LedgerRow: View {
         .sheet(item: $viewing) { e in
             NavigationStack {
                 ZStack {
-                    KB.bg.ignoresSafeArea()
+                    KBAmbient()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("\(store.course(e.courseID)?.name ?? "课程") · \(KBDate.mdhm.string(from: e.date))")
@@ -518,7 +518,7 @@ struct LedgerListView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             VStack(spacing: 12) {
                 if courseID == nil {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -669,7 +669,7 @@ struct AnalyticsView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             ScrollView {
                 VStack(spacing: 14) {
                     Card {

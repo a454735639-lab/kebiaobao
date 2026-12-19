@@ -50,7 +50,7 @@ struct TemplateEditorView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         Card(padding: 0) {

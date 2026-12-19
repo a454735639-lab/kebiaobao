@@ -93,8 +93,114 @@ extension Color {
 }
 
 /// 白色圆角卡片
-struct Card<Content: View>: View {
+// MARK: - 玻璃质感
+//
+// 设计要点（来自「桌面玻璃」那套思路，去掉 Windows 部分）：
+// 1. 半透明不能凭手感调，要按「压在最亮/最暗背景上」的最坏情况反推 alpha，
+//    所以这里把颜色写成可计算的结构体，渲染和单测共用同一份数值。
+// 2. Material 只负责模糊观感，不承担对比度；对比度由固定的玻璃底色保底。
+// 3. 玻璃要透得出东西才有意义，所以根视图垫了一层柔光渐变（KBAmbient）。
+
+/// 一个可计算的 RGBA 色。渲染走 `.color`，对比度校验走 `.over()/.contrast()`。
+struct KBTint {
+    let r: Double, g: Double, b: Double, a: Double
+
+    var color: Color { Color(red: r, green: g, blue: b, opacity: a) }
+
+    /// 本层压在 bg 上之后的实际颜色（alpha 混合）
+    func over(_ bg: KBTint) -> KBTint {
+        KBTint(r: r * a + bg.r * (1 - a),
+               g: g * a + bg.g * (1 - a),
+               b: b * a + bg.b * (1 - a),
+               a: 1)
+    }
+
+    /// WCAG 相对亮度
+    var luminance: Double {
+        func lin(_ c: Double) -> Double {
+            c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    /// WCAG 对比度，1.0–21.0。正文要求 ≥ 4.5
+    func contrast(with other: KBTint) -> Double {
+        let x = luminance, y = other.luminance
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+}
+
+extension KBTint {
+    static let white = KBTint(r: 1, g: 1, b: 1, a: 1)
+    static let black = KBTint(r: 0, g: 0, b: 0, a: 1)
+    /// 玻璃保底色：亮色 = 白 62%，暗色 = #1C1C1E 78%
+    static let glassLight = KBTint(r: 1, g: 1, b: 1, a: 0.62)
+    static let glassDark = KBTint(r: 28.0 / 255, g: 28.0 / 255, b: 30.0 / 255, a: 0.78)
+    /// 正文色，与 KB.text 同源
+    static let textLight = KBTint(r: 28.0 / 255, g: 28.0 / 255, b: 30.0 / 255, a: 1)
+    static let textDark = KBTint(r: 242.0 / 255, g: 242.0 / 255, b: 245.0 / 255, a: 1)
+
+    static func glass(_ style: UIUserInterfaceStyle) -> KBTint {
+        style == .dark ? .glassDark : .glassLight
+    }
+    static func text(_ style: UIUserInterfaceStyle) -> KBTint {
+        style == .dark ? .textDark : .textLight
+    }
+}
+
+/// 玻璃容器：Material 出模糊，固定底色出对比度保底
+struct KBGlass<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
+    var radius: CGFloat = 18
+    var padding: CGFloat = 16
+    var content: Content
+
+    init(radius: CGFloat = 18, padding: CGFloat = 16,
+         @ViewBuilder content: () -> Content) {
+        self.radius = radius
+        self.padding = padding
+        self.content = content()
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(KBTint.glass(scheme == .dark ? .dark : .light).color)
+                }
+            }
+            .overlay {
+                // 顶部一圈高光描边，玻璃的「厚度」全靠这条线
+                shape.strokeBorder(scheme == .dark ? Color.white.opacity(0.15)
+                                                  : Color.white.opacity(0.62),
+                                   lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(scheme == .dark ? 0.30 : 0.055),
+                    radius: scheme == .dark ? 15 : 10, x: 0, y: 5)
+    }
+}
+
+/// 根视图背景：柔光渐变，让玻璃有东西可模糊
+struct KBAmbient: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            KB.bg
+            RadialGradient(colors: [KB.accent.opacity(scheme == .dark ? 0.22 : 0.16), .clear],
+                           center: .topLeading, startRadius: 10, endRadius: 430)
+            RadialGradient(colors: [Color(hex: 0x8E9BE0).opacity(scheme == .dark ? 0.20 : 0.15), .clear],
+                           center: .bottomTrailing, startRadius: 10, endRadius: 470)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+struct Card<Content: View>: View {
     var padding: CGFloat = 16
     var content: Content
 
@@ -104,18 +210,7 @@ struct Card<Content: View>: View {
     }
 
     var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(KB.card)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(KB.line, lineWidth: 1)
-            )
-            // 深色模式靠描边分层，浅色模式补一层极淡投影
-            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.045),
-                    radius: 9, x: 0, y: 4)
+        KBGlass(padding: padding) { content }
     }
 }
 

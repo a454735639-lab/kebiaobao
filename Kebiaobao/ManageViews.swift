@@ -38,7 +38,7 @@ struct CourseManageView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             ScrollView {
                 VStack(spacing: 10) {
                     if store.courses.isEmpty {
@@ -163,7 +163,7 @@ struct BabyManageView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             ScrollView {
                 VStack(spacing: 10) {
                     if store.babies.isEmpty {

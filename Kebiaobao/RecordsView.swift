@@ -56,7 +56,7 @@ struct RecordsView: View {
 
     var body: some View {
         ZStack {
-            KB.bg.ignoresSafeArea()
+            KBAmbient()
             VStack(spacing: 10) {
                 Picker("", selection: $tab) {
                     ForEach(Tab.allCases, id: \.self) { t in

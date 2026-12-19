@@ -595,6 +595,12 @@ final class Store: ObservableObject {
     /// 补填一条流水的备注与课后小结（打卡弹窗用）。
     /// 按 id 定位。原来取 `ledger.indices.last`，靠「刚 append 过」的隐式约定，
     /// 一旦 checkIn 里多写一条别的流水就会改错记录。
+    /// 按 id 取一条流水。打卡后要撤销，得先拿到刚写进去的那条
+    func entry(_ id: UUID?) -> LedgerEntry? {
+        guard let id else { return nil }
+        return ledger.first { $0.id == id }
+    }
+
     func updateEntry(_ id: UUID?, note: String?, summary: String?) {
         guard let id, let i = ledger.firstIndex(where: { $0.id == id }) else { return }
         var changed = false

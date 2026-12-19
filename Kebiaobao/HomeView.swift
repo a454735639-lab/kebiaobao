@@ -29,7 +29,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         header

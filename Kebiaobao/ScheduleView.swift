@@ -28,7 +28,7 @@ struct ScheduleView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         if mode == .month {
@@ -538,7 +538,7 @@ struct ManualEntryEditorView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         Card {
@@ -675,7 +675,7 @@ struct ManualEntryEditorView: View {
                     Color.clear.frame(width: 32, height: 32)
                 }
                 .padding(.horizontal, 12)
-                .background(KB.bg.ignoresSafeArea())
+                .background(KBAmbient())
                 .onAppear {
                     if let p = preset {
                         op = p.op; date = p.date; lessonsText = String(p.lessons)
@@ -752,7 +752,7 @@ struct ManualEntryEditorView: View {
     private var coursePicker: some View {
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 if store.courses(for: store.scope).isEmpty {
                     EmptyHint(icon: "book.closed", title: "还没有课程",
                               message: "请先在「课程管理」里新增")
@@ -793,7 +793,7 @@ struct ManualEntryEditorView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(KB.bg.ignoresSafeArea())
+                .background(KBAmbient())
             }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -833,8 +833,10 @@ struct CheckInSheet: View {
     @State private var note = "正常上课"
     @State private var summary = ""
     @State private var alert: AlertKind?
-    /// 打卡成功：先给一拍勾选反馈，再收起 sheet
-    @State private var showSuccess = false
+    /// 刚写入的那条流水。有值 = 撤销窗口开着
+    @State private var pending: LedgerEntry?
+    /// 撤销条倒计时进度（1 → 0，3 秒）
+    @State private var barScale: CGFloat = 1
     @FocusState private var focus: Field?
 
     private enum Field: Hashable { case note, summary }
@@ -850,7 +852,7 @@ struct CheckInSheet: View {
         let col = Color.course(cur?.color ?? KBPalette.colors[0])
         NavigationStack {
             ZStack {
-                KB.bg.ignoresSafeArea()
+                KBAmbient()
                 ScrollView {
                     VStack(spacing: 14) {
                         HStack(spacing: 12) {
@@ -934,14 +936,16 @@ struct CheckInSheet: View {
                     t.deduct = deduct
                     switch store.checkIn(t, on: date) {
                     case .ok:
+                        // 先落盘再动效：写盘一旦绑进动画回调，连点下一行就会把刚完成的记录吞掉
                         store.updateEntry(store.lastEntryID, note: note, summary: summary)
-                        // 成功反馈：触感 + 勾选放大动画 + 延迟收起（替代瞬间消失）
                         KB.successFeedback()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                            showSuccess = true
+                        let saved = store.entry(store.lastEntryID)
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.7)) {
+                            pending = saved
                         }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                            dismiss()
+                        // 留 3 秒撤销窗口，过了才真正收起
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                            if pending?.id == saved?.id { dismiss() }
                         }
                     case .duplicate: alert = .duplicate
                     case .expired: alert = .expired
@@ -974,25 +978,54 @@ struct CheckInSheet: View {
                                  dismissButton: .default(Text("好")))
                 }
             }
-            // 打卡成功的全屏勾选反馈：盖住内容一拍，避免瞬间消失看不出成功
-            .overlay {
-                if showSuccess {
-                    ZStack {
-                        KB.bg.opacity(0.85).ignoresSafeArea()
-                        VStack(spacing: 10) {
+            // 打卡成功的反馈条：不遮挡内容，3 秒内可撤销
+            .overlay(alignment: .bottom) {
+                if let saved = pending {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 10) {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 56))
+                                .font(.system(size: 20))
                                 .foregroundStyle(col)
-                                .scaleEffect(showSuccess ? 1 : 0.4)
-                            Text("已打卡 \(deduct) 课时")
-                                .font(.system(.subheadline, weight: .semibold))
-                                .foregroundStyle(KB.text)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("已打卡 \(deduct) 课时")
+                                    .font(.system(.subheadline, weight: .semibold))
+                                    .foregroundStyle(KB.text)
+                                Text("3 秒内可撤销")
+                                    .font(.system(.caption2))
+                                    .foregroundStyle(KB.dim)
+                            }
+                            Spacer(minLength: 6)
+                            Button {
+                                store.undo(saved)
+                                pending = nil
+                                dismiss()
+                            } label: {
+                                Text("撤销")
+                                    .font(.system(.subheadline, weight: .bold))
+                                    .foregroundStyle(col)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(col.opacity(0.14), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .padding(24)
-                        .background(KB.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: .black.opacity(0.12), radius: 16, y: 8)
+                        .padding(12)
+                        Rectangle()
+                            .fill(col)
+                            .frame(height: 2.5)
+                            .scaleEffect(x: barScale, anchor: .leading)
                     }
-                    .transition(.opacity)
+                    .background(KB.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(KB.line, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.16), radius: 16, y: 8)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 74)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onAppear {
+                        barScale = 1
+                        withAnimation(.linear(duration: 3)) { barScale = 0 }
+                    }
                 }
             }
         }
